@@ -32,10 +32,18 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           python -m pip install -r native/requirements.txt
+      - name: Download signed Zadig utility
+        shell: pwsh
+        run: |
+          Invoke-WebRequest -Uri "https://github.com/pbatard/libwdi/releases/download/v1.5.1/zadig-2.9.exe" -OutFile "native/zadig.exe"
+          $signature = Get-AuthenticodeSignature "native/zadig.exe"
+          if ($signature.Status -ne "Valid" -or $signature.SignerCertificate.Subject -notmatch "Akeo Consulting") {
+            throw "Zadig signature validation failed: $($signature.Status) / $($signature.SignerCertificate.Subject)"
+          }
       - name: Build standalone application
         working-directory: native
         run: |
-          python -m PyInstaller --noconfirm --clean --windowed --name EZP2023-Native --add-data "../ezp/chips.json;ezp" --collect-all usb --collect-all libusb_package --collect-all PySide6 main.py
+          python -m PyInstaller --noconfirm --clean --windowed --name EZP2023-Native --add-data "../ezp/chips.json;ezp" --add-binary "zadig.exe;." --collect-all usb --collect-all libusb_package --collect-all PySide6 main.py
       - name: Package application
         shell: pwsh
         run: |
