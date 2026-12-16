@@ -48,6 +48,12 @@ jobs:
           $content = $content -replace "(?m)^#define LIBUSB0_DIR.*$", "// LIBUSB0_DIR disabled: EZP2023 uses WinUSB only"
           $content = $content -replace "(?m)^#define LIBUSBK_DIR.*$", "// LIBUSBK_DIR disabled: EZP2023 uses WinUSB only"
           $content = $content -replace "(?m)^#define OPT_ARM\s*$", "// OPT_ARM disabled: build x64 installer only"
+          # libwdi has an outdated guard requiring a legacy driver family. Our build embeds
+          # the WinUSB INF/CAT templates and x64 installer only, so remove that guard.
+          $embedderHeader = "libwdi-src/libwdi/embedder.h"
+          $embedderContent = Get-Content $embedderHeader -Raw
+          $embedderContent = $embedderContent -replace "(?m)^#error at least one of WDK_DIR, LIBUSB0_DIR, LIBUSBK_DIR or USER_DIR must be defined - check your config\.h$", "// Legacy driver-family guard disabled: WinUSB inbox package only."
+          Set-Content -Path $embedderHeader -Value $embedderContent -NoNewline
           Set-Content -Path $config -Value $content -NoNewline
           # The upstream solution marks ARM64 as buildable even for the x64 configuration.
           # Disable only that ARM64 project; keep the x64 installer and Win32 embedder mappings intact.
