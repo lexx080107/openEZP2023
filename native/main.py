@@ -8,7 +8,7 @@ import os
 import traceback
 from pathlib import Path
 
-from PySide6.QtCore import QObject, QThread, Signal, Qt
+from PySide6.QtCore import QObject, QThread, Signal, Slot, Qt
 from PySide6.QtGui import QAction, QFont
 from PySide6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QGridLayout,
@@ -59,6 +59,7 @@ class MainWindow(QMainWindow):
         self.cancel_event=threading.Event()
         self.worker_thread=None
         self.worker=None
+        self._active_label=""
         self._build()
         self._filter_chips()
         self._log(f"База микросхем загружена: {len(self.chips)} записей.")
@@ -189,12 +190,15 @@ class MainWindow(QMainWindow):
         self.programmer.clock=self.clock.currentIndex()
         self.programmer.read_chunk=65536 if self.fast_read.isChecked() else 0
         self.cancel_event=threading.Event();self.progress.setValue(0)
+        self._active_label=label
         self._log(label+"…");self._set_operation_buttons(True)
         self.worker_thread=QThread();self.worker=Worker(fn);self.worker.moveToThread(self.worker_thread)
         self.worker_thread.started.connect(self.worker.run)
         self.worker.progress.connect(self._progress)
-        self.worker.done.connect(lambda result:self._operation_done(label,result))
-        self.worker.failed.connect(lambda error:self._operation_failed(label,error))
+        # Connect to QObject slots, not context-less lambdas: UI work must run
+        # on the GUI thread, never in the worker thread that emits these signals.
+        self.worker.done.connect(self._on_worker_done, Qt.ConnectionType.QueuedConnection)
+        self.worker.failed.connect(self._on_worker_failed, Qt.ConnectionType.QueuedConnection)
         self.worker.done.connect(self.worker_thread.quit);self.worker.failed.connect(self.worker_thread.quit)
         self.worker_thread.finished.connect(self.worker.deleteLater)
         self.worker_thread.finished.connect(self._thread_finished)
@@ -204,8 +208,17 @@ class MainWindow(QMainWindow):
         self.progress.setValue(int(done*100/total) if total else 0)
         self.statusBar().showMessage(f"{done:,} / {total:,} байт")
 
+    @Slot(object)
+    def _on_worker_done(self,result):
+        self._operation_done(self._active_label,result)
+
+    @Slot(str)
+    def _on_worker_failed(self,error):
+        self._operation_failed(self._active_label,error)
+
     def _operation_done(self,label,result):
-        self._set_operation_buttons(False);self.progress.setValue(100)
+        # Keep controls disabled until QThread.finished is delivered.
+        self.progress.setValue(100)
         if label=="Read":
             self.file_data=result;self.file_name=f"{self.selected.model}.bin"
             self._show_file();self._log(f"Read завершён: {len(result):,} байт.")
@@ -224,6 +237,7 @@ class MainWindow(QMainWindow):
         self._log(f"{label}: ОШИБКА: {error}")
         if "cancel" not in error.lower():QMessageBox.critical(self,label,str(error))
 
+    @Slot()
     def _thread_finished(self):
         # Keep strong references to QThread/Worker until Qt confirms the
         # worker thread has stopped; dropping them from done/failed can abort
