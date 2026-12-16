@@ -145,6 +145,8 @@ class MainWindow(QMainWindow):
         self.selected=None
         self.file_data=None
         self.file_name=""
+        self.hex_offset=0
+        self.hex_page_size=4096
         self.cancel_event=threading.Event()
         self.worker_thread=None
         self.worker=None
@@ -227,7 +229,33 @@ class MainWindow(QMainWindow):
         file_row.addWidget(self.open_btn);file_row.addWidget(self.save_btn);file_row.addWidget(self.file_label);rv.addLayout(file_row)
         self.progress=QProgressBar();self.progress.setRange(0,100);self.progress.setValue(0);rv.addWidget(self.progress)
         rv.addWidget(QLabel("Просмотр HEX / данные файла"))
+        hex_nav=QHBoxLayout()
+        self.hex_offset_edit=QLineEdit("00000000")
+        self.hex_offset_edit.setPlaceholderText("Адрес HEX")
+        self.hex_offset_edit.setMaximumWidth(130)
+        self.hex_go_btn=QPushButton("Перейти");self.hex_go_btn.setObjectName("mutedButton")
+        self.hex_prev_btn=QPushButton("◀ Назад");self.hex_prev_btn.setObjectName("mutedButton")
+        self.hex_next_btn=QPushButton("Вперёд ▶");self.hex_next_btn.setObjectName("mutedButton")
+        self.hex_page_label=QLabel("Нет данных")
+        hex_nav.addWidget(QLabel("Адрес:"));hex_nav.addWidget(self.hex_offset_edit)
+        hex_nav.addWidget(self.hex_go_btn);hex_nav.addWidget(self.hex_prev_btn)
+        hex_nav.addWidget(self.hex_next_btn);hex_nav.addWidget(self.hex_page_label,1)
+        rv.addLayout(hex_nav)
+        hex_search=QHBoxLayout()
+        self.hex_search_edit=QLineEdit()
+        self.hex_search_edit.setPlaceholderText("Поиск байтов, HEX: например DE AD BE EF")
+        self.hex_find_btn=QPushButton("Найти далее");self.hex_find_btn.setObjectName("fileButton")
+        self.hex_search_status=QLabel("")
+        hex_search.addWidget(self.hex_search_edit,1);hex_search.addWidget(self.hex_find_btn)
+        hex_search.addWidget(self.hex_search_status)
+        rv.addLayout(hex_search)
         self.hex_view=QTextEdit();self.hex_view.setReadOnly(True);self.hex_view.setFont(QFont("Consolas",9));rv.addWidget(self.hex_view,1)
+        self.hex_go_btn.clicked.connect(self._hex_go)
+        self.hex_offset_edit.returnPressed.connect(self._hex_go)
+        self.hex_prev_btn.clicked.connect(self._hex_prev)
+        self.hex_next_btn.clicked.connect(self._hex_next)
+        self.hex_find_btn.clicked.connect(self._hex_find)
+        self.hex_search_edit.returnPressed.connect(self._hex_find)
         rv.addWidget(QLabel("Журнал"))
         self.log_view=QTextEdit();self.log_view.setReadOnly(True);self.log_view.setMaximumHeight(145);rv.addWidget(self.log_view)
         split.addWidget(right);split.setSizes([350,800])
@@ -507,16 +535,75 @@ class MainWindow(QMainWindow):
         Path(path).write_bytes(self.file_data);self._log(f"Сохранено: {path} ({len(self.file_data):,} байт).")
 
     def _show_file(self):
-        if self.file_data is None:return
-        self.file_label.setText(f"{self.file_name} · {len(self.file_data):,} байт")
-        data=self.file_data[:4096];lines=[]
-        for off in range(0,len(data),16):
-            chunk=data[off:off+16]
+        if self.file_data is None:
+            self.hex_view.clear()
+            self.hex_page_label.setText("Нет данных")
+            self.hex_prev_btn.setEnabled(False)
+            self.hex_next_btn.setEnabled(False)
+            return
+        total=len(self.file_data)
+        self.hex_offset=max(0,min(self.hex_offset, max(0,total-1)))
+        self.hex_offset=(self.hex_offset//self.hex_page_size)*self.hex_page_size
+        end=min(total,self.hex_offset+self.hex_page_size)
+        data=self.file_data[self.hex_offset:end]
+        lines=[]
+        for rel in range(0,len(data),16):
+            chunk=data[rel:rel+16]
             hx=" ".join(f"{b:02X}" for b in chunk)
             asc="".join(chr(b) if 32<=b<127 else "." for b in chunk)
-            lines.append(f"{off:08X}  {hx:<47}  {asc}")
-        suffix="\n… HEX preview limited to first 4096 bytes" if len(self.file_data)>4096 else ""
-        self.hex_view.setPlainText("\n".join(lines)+suffix)
+            lines.append(f"{self.hex_offset+rel:08X}  {hx:<47}  {asc}")
+        self.hex_view.setPlainText("\n".join(lines))
+        self.hex_offset_edit.setText(f"{self.hex_offset:08X}")
+        self.hex_page_label.setText(f"{self.hex_offset:08X}–{max(self.hex_offset,end-1):08X} / {total:08X}")
+        self.hex_prev_btn.setEnabled(self.hex_offset>0)
+        self.hex_next_btn.setEnabled(end<total)
+
+    def _hex_go(self):
+        if self.file_data is None:return
+        raw=self.hex_offset_edit.text().strip().lower().replace("0x","")
+        try:
+            offset=int(raw or "0",16)
+        except ValueError:
+            QMessageBox.warning(self,"Некорректный адрес","Введите адрес в HEX, например 1A0000.")
+            return
+        if offset<0 or offset>=len(self.file_data):
+            QMessageBox.warning(self,"Адрес вне файла",f"Допустимый диапазон: 00000000–{len(self.file_data)-1:08X}.")
+            return
+        self.hex_offset=offset
+        self._show_file()
+
+    def _hex_prev(self):
+        self.hex_offset=max(0,self.hex_offset-self.hex_page_size)
+        self._show_file()
+
+    def _hex_next(self):
+        if self.file_data is None:return
+        self.hex_offset=min(max(0,len(self.file_data)-1),self.hex_offset+self.hex_page_size)
+        self._show_file()
+
+    def _hex_find(self):
+        if self.file_data is None:return
+        try:
+            needle=bytes.fromhex(self.hex_search_edit.text().strip())
+        except ValueError:
+            QMessageBox.warning(self,"Некорректный поиск","Введите байты в HEX, например DE AD BE EF.")
+            return
+        if not needle:
+            QMessageBox.information(self,"Поиск","Введите последовательность байтов для поиска.")
+            return
+        start=self.hex_offset
+        found=self.file_data.find(needle,start)
+        if found<0 and start>0:
+            found=self.file_data.find(needle,0,start)
+            if found>=0:
+                self.hex_search_status.setText("Поиск продолжен с начала")
+        if found<0:
+            self.hex_search_status.setText("Не найдено")
+            return
+        self.hex_offset=(found//self.hex_page_size)*self.hex_page_size
+        self._show_file()
+        self.hex_search_status.setText(f"Найдено: 0x{found:08X}")
+        self.statusBar().showMessage(f"HEX: найдено {needle.hex(' ').upper()} по адресу 0x{found:08X}",8000)
 
     def closeEvent(self,event):
         self.cancel_event.set()
