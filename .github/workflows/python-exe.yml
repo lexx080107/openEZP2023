@@ -34,14 +34,35 @@ jobs:
           python -m pip install -r native/requirements.txt
       - name: Run native protocol regression tests
         run: python -m unittest discover -s native -p "test_*.py" -v
-      - name: Download signed Zadig utility
+      - name: Build minimal EZP2023+ WinUSB installer (libwdi)
         shell: pwsh
         run: |
-          Invoke-WebRequest -Uri "https://github.com/pbatard/libwdi/releases/download/v1.5.1/zadig-2.9.exe" -OutFile "native/zadig.exe"
-          $signature = Get-AuthenticodeSignature "native/zadig.exe"
-          if ($signature.Status -ne "Valid" -or $signature.SignerCertificate.Subject -notmatch "Akeo Consulting") {
-            throw "Zadig signature validation failed: $($signature.Status) / $($signature.SignerCertificate.Subject)"
-          }
+          git clone --depth 1 --branch v1.5.1 https://github.com/pbatard/libwdi.git libwdi-src
+          Copy-Item "native/driver_installer.c" "libwdi-src/examples/wdi-simple.c" -Force
+          # Windows 10/11 provide WinUSB in-box; do not require obsolete WDF co-installers.
+          $config = "libwdi-src/msvc/config.h"
+          $content = Get-Content $config -Raw
+          $content = $content -replace '(?m)^#define WDK_DIR .*      - name: Build standalone application
+        working-directory: native
+        run: |
+          python -m PyInstaller --noconfirm --clean --windowed --name EZP2023-Native --add-data "../ezp/chips.json;ezp" --add-binary "ezp-driver-installer.exe;." --collect-all usb --collect-all libusb_package --collect-all PySide6 main.py
+      - name: Package application
+        shell: pwsh
+        run: |
+          Compress-Archive -Path "native/dist/EZP2023-Native" -DestinationPath "EZP2023-Native-Windows-x64.zip" -Force
+      - name: Upload Windows build
+        uses: actions/upload-artifact@v4
+        with:
+          name: EZP2023-Native-Windows-x64
+          path: EZP2023-Native-Windows-x64.zip
+          if-no-files-found: error
+          retention-days: 30
+, '// WDK_DIR intentionally disabled: Windows 10/11 use inbox WinUSB'
+          Set-Content -Path $config -Value $content -NoNewline
+          msbuild "libwdi-src/examples/.msvc/wdi-simple.vcxproj" /m /p:Configuration=Release /p:Platform=x64 /p:WindowsTargetPlatformVersion=10.0
+          $helper = "libwdi-src/x64/Release/examples/wdi-simple.exe"
+          if (!(Test-Path $helper)) { throw "Minimal libwdi installer was not produced: $helper" }
+          Copy-Item $helper "native/ezp-driver-installer.exe" -Force
       - name: Build standalone application
         working-directory: native
         run: |
