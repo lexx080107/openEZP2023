@@ -71,7 +71,7 @@ class MainWindow(QMainWindow):
         self.status=QLabel("Не подключён")
         self.status.setStyleSheet("font-weight:600;color:#b45309")
         self.connect_btn=QPushButton("Подключить программатор")
-        self.disconnect_btn=QPushButton("Отключить");self.disconnect_btn.setEnabled(False)
+        self.disconnect_btn=QPushButton("Отключить программатор");self.disconnect_btn.setEnabled(False)
         self.connect_btn.clicked.connect(self.connect_device)
         self.disconnect_btn.clicked.connect(self.disconnect_device)
         top.addWidget(QLabel("EZP2023+"));top.addStretch();top.addWidget(self.status);top.addWidget(self.connect_btn);top.addWidget(self.disconnect_btn)
@@ -92,13 +92,13 @@ class MainWindow(QMainWindow):
 
         right=QWidget();rv=QVBoxLayout(right)
         ops=QGroupBox("Операции");grid=QGridLayout(ops)
-        self.detect_btn=QPushButton("Detect")
-        self.read_btn=QPushButton("Read")
-        self.erase_btn=QPushButton("Erase")
-        self.blank_btn=QPushButton("Blank check")
-        self.write_btn=QPushButton("Write")
-        self.verify_btn=QPushButton("Verify")
-        self.cancel_btn=QPushButton("Отмена");self.cancel_btn.setEnabled(False)
+        self.detect_btn=QPushButton("Определить микросхему")
+        self.read_btn=QPushButton("Считать")
+        self.erase_btn=QPushButton("Стереть")
+        self.blank_btn=QPushButton("Проверить пустоту")
+        self.write_btn=QPushButton("Записать")
+        self.verify_btn=QPushButton("Сверить")
+        self.cancel_btn=QPushButton("Отменить операцию");self.cancel_btn.setEnabled(False)
         for i,b in enumerate((self.detect_btn,self.read_btn,self.erase_btn,self.blank_btn,self.write_btn,self.verify_btn,self.cancel_btn)):
             grid.addWidget(b,i//3,i%3)
         rv.addWidget(ops)
@@ -106,11 +106,11 @@ class MainWindow(QMainWindow):
         self.verify_after=QCheckBox("Проверить после записи");self.verify_after.setChecked(True)
         opts=QHBoxLayout();opts.addWidget(self.erase_before);opts.addWidget(self.verify_after);opts.addStretch();rv.addLayout(opts)
         self.file_label=QLabel("Файл не выбран")
-        file_row=QHBoxLayout();self.open_btn=QPushButton("Открыть BIN");self.save_btn=QPushButton("Сохранить BIN")
+        file_row=QHBoxLayout();self.open_btn=QPushButton("Открыть файл BIN");self.save_btn=QPushButton("Сохранить файл BIN")
         self.open_btn.clicked.connect(self.open_bin);self.save_btn.clicked.connect(self.save_bin)
         file_row.addWidget(self.open_btn);file_row.addWidget(self.save_btn);file_row.addWidget(self.file_label);rv.addLayout(file_row)
         self.progress=QProgressBar();self.progress.setRange(0,100);self.progress.setValue(0);rv.addWidget(self.progress)
-        rv.addWidget(QLabel("HEX dump / данные файла"))
+        rv.addWidget(QLabel("Просмотр HEX / данные файла"))
         self.hex_view=QTextEdit();self.hex_view.setReadOnly(True);self.hex_view.setFont(QFont("Consolas",9));rv.addWidget(self.hex_view,1)
         rv.addWidget(QLabel("Журнал"))
         self.log_view=QTextEdit();self.log_view.setReadOnly(True);self.log_view.setMaximumHeight(145);rv.addWidget(self.log_view)
@@ -147,7 +147,7 @@ class MainWindow(QMainWindow):
             f"Объём: {c.size:,} байт ({c.size/1024/1024:.2f} MiB)\n"
             f"Страница: {c.page} байт\nПротокол: {c.protocol_name}\n"
             f"Напряжение: {('1.8 V' if c.voltage==1 else '5 V' if c.voltage==2 else '3.3 V')}\n"
-            f"Timing: {c.timing}\n"
+            f"Время ожидания: {c.timing}\n"
             f"{'⚠ НУЖЕН АДАПТЕР 1.8 В' if c.needs_18v else ''}")
         if c.needs_18v:self.chip_info.setStyleSheet("color:#b45309;font-weight:600")
         else:self.chip_info.setStyleSheet("")
