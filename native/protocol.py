@@ -231,7 +231,17 @@ class Programmer:
                     logging.info("Erase: status poll=%d reply[0:8]=%s status_byte0=0x%02X busy=%s",
                                  i, r[:8].hex(), r[0], bool(r[0]&1))
                     if not (r[0]&1):
-                        logging.info("Erase: device reported READY after %d polls", i+1)
+                        logging.info("Erase: device reported READY after %d polls; verifying entire chip is blank", i+1)
+                        first_programmed = [None]
+                        def verify_erased(off, data):
+                            for j, value in enumerate(data):
+                                if value != 0xFF:
+                                    first_programmed[0] = off + j
+                                    raise RuntimeError(
+                                        f"Стирание не подтверждено: по адресу 0x{off + j:06X} найдено 0x{value:02X}, ожидалось 0xFF"
+                                    )
+                        self._read_stream(c, verify_erased, cancel)
+                        logging.info("Erase: blank verification passed; all %d bytes are 0xFF", c.size)
                         self._progress(c.timing,c.timing); return
                     self._progress(i,c.timing)
                 logging.error("Erase: status remained BUSY for %d polls", c.timing+1)
