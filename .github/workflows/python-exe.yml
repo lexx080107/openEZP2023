@@ -31,7 +31,7 @@ jobs:
       - name: Build standalone application
         working-directory: native
         run: |
-          python -m PyInstaller --noconfirm --clean --windowed --name EZP2023-Native --collect-all usb --collect-all libusb_package --collect-all PySide6 main.py
+          python -m PyInstaller --noconfirm --clean --windowed --name EZP2023-Native --add-data "../ezp/chips.json;ezp" --collect-all usb --collect-all libusb_package --collect-all PySide6 main.py
       - name: Package application
         shell: pwsh
         run: |
