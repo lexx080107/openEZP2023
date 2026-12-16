@@ -127,7 +127,9 @@ def spi_packet(data):
 class Programmer:
     def __init__(self, transport, clock=0, read_chunk=0, progress=None):
         self.t=transport; self.clock=clock; self.read_chunk=read_chunk; self.progress=progress
-        self.poll_interval=0.1
+        # EZP2019 waits 50 ms before issuing each status request; command()
+        # adds the matching 50 ms USB reply turnaround before reading it.
+        self.poll_interval=0.05
 
     def _progress(self,done,total):
         if self.progress: self.progress(done,total)
@@ -145,7 +147,14 @@ class Programmer:
         cancel=cancel or threading.Event()
         if cancel.is_set(): raise InterruptedError("Operation cancelled")
         self.t.write_command(p)
-        return self._read_full(PACKET_SIZE,cancel) if reply else None
+        if not reply:
+            return None
+        # EZP2019-compatible USB turnaround: the EZP firmware needs time
+        # to prepare the IN response after each reply-bearing command.
+        # Use a cancellable wait so long operations remain interruptible.
+        if cancel.wait(0.05):
+            raise InterruptedError("Operation cancelled")
+        return self._read_full(PACKET_SIZE,cancel)
 
     def _end(self):
         try: self.t.write_command(end_packet())
