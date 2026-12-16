@@ -68,6 +68,9 @@ QPushButton#driverButton:hover { background: qlineargradient(x1:0,y1:0,x2:0,y2:1
 QPushButton#fileButton, QPushButton#mutedButton, QPushButton#cancelButton { background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #56677f, stop:1 #34445a); border: 1px solid #8296b1; border-bottom: 3px solid #202c3c; }
 QPushButton#fileButton:hover, QPushButton#mutedButton:hover, QPushButton#cancelButton:hover { background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #7188a6, stop:1 #435a75); }
 QPushButton#cancelButton:disabled { color: #748399; background: #263345; border: 1px solid #344256; }
+/* Keep button labels readable even when an operation is unavailable. */
+QPushButton:disabled { color: #e6edf7; background: #354357; border: 1px solid #64758c; border-bottom: 3px solid #263448; }
+QPushButton#checkButton:disabled, QPushButton#driverButton:disabled { color: #f7fbff; }
 QCheckBox { spacing: 9px; color: #cbd7e7; padding: 4px; }
 QCheckBox::indicator { width: 17px; height: 17px; border-radius: 5px; background: #0c1420; border: 1px solid #52657e; }
 QCheckBox::indicator:checked { background: #347ed0; border: 1px solid #69adff; }
