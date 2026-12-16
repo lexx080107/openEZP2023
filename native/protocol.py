@@ -225,7 +225,12 @@ class Programmer:
                 # Latch before accepting Chip Erase. Use the programmer's
                 # raw-SPI passthrough, then issue the EZP high-level erase.
                 wren_reply = self.command(spi_packet(b"\x06"),True,cancel)
-                logging.info("Erase: SPI WREN (06h) sent; reply[0:8]=%s", wren_reply[:8].hex())
+                logging.info("Erase: SPI WREN (06h) reply=%s", wren_reply.hex())
+                # Read the flash status register directly after WREN. This
+                # confirms whether the chip accepted write-enable (WEL bit 1)
+                # before the EZP high-level erase command is issued.
+                sr_reply = self.command(spi_packet(b"\x05\xff"),True,cancel)
+                logging.info("Erase: SPI RDSR (05h) reply=%s", sr_reply.hex())
                 pkt=erase_packet(self.t.rev,ERASE_CHIP_ARG)
                 logging.info("Erase: SPI chip-erase packet=%s", bytes(pkt).hex())
                 self.command(pkt,False,cancel)
