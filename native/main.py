@@ -42,6 +42,9 @@ QPushButton { color: #f7fbff; background: qlineargradient(x1:0,y1:0,x2:0,y2:1, s
 QPushButton:hover { background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #5599eb, stop:1 #2d6db7); border-color: #80b7ff; }
 QPushButton:pressed { background: #194879; border-top: 3px solid #12375d; border-bottom: 1px solid #5597e2; padding-top: 12px; padding-bottom: 8px; }
 QPushButton:disabled { color: #748399; background: #263345; border: 1px solid #344256; }
+QPushButton#dangerButton { background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #d85b62, stop:1 #9f303c); border: 1px solid #ed8589; border-bottom: 3px solid #70232c; }
+QPushButton#dangerButton:hover { background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #ef7379, stop:1 #b83c48); }
+QPushButton#dangerButton:pressed { background: #7e2630; }
 QCheckBox { spacing: 9px; color: #cbd7e7; padding: 4px; }
 QCheckBox::indicator { width: 17px; height: 17px; border-radius: 5px; background: #0c1420; border: 1px solid #52657e; }
 QCheckBox::indicator:checked { background: #347ed0; border: 1px solid #69adff; }
@@ -107,7 +110,8 @@ class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
         self.setWindowTitle("EZP2023+ Native")
-        self.resize(1180,780)
+        self.resize(1240,820)
+        self.setMinimumSize(1040,700)
         self.chips=load_chips()
         self.filtered=self.chips[:]
         self.transport=None
@@ -127,18 +131,21 @@ class MainWindow(QMainWindow):
 
     def _build(self):
         root=QWidget(); self.setCentralWidget(root); outer=QVBoxLayout(root)
-        top=QHBoxLayout()
+        outer.setContentsMargins(22,18,22,18); outer.setSpacing(16)
+        top=QHBoxLayout(); top.setSpacing(10)
         self.status=QLabel("● Не подключён")
         self.status.setStyleSheet("font-weight:700;color:#f0b45b;background:#332719;border:1px solid #75542b;border-radius:10px;padding:7px 12px")
         self.connect_btn=QPushButton("Подключить программатор")
         self.disconnect_btn=QPushButton("Отключить программатор");self.disconnect_btn.setEnabled(False)
         self.connect_btn.clicked.connect(self.connect_device)
         self.disconnect_btn.clicked.connect(self.disconnect_device)
-        top.addWidget(QLabel("EZP2023+"));top.addStretch();top.addWidget(self.status);top.addWidget(self.connect_btn);top.addWidget(self.disconnect_btn)
+        brand=QLabel("EZP2023+")
+        brand.setStyleSheet("font-size:18pt;font-weight:800;color:#f4f8ff;letter-spacing:1px;padding:2px 8px")
+        top.addWidget(brand);top.addStretch();top.addWidget(self.status);top.addWidget(self.connect_btn);top.addWidget(self.disconnect_btn)
         outer.addLayout(top)
         split=QSplitter(Qt.Horizontal);outer.addWidget(split,1)
 
-        left=QWidget();lv=QVBoxLayout(left)
+        left=QWidget();lv=QVBoxLayout(left);lv.setContentsMargins(12,12,12,12);lv.setSpacing(12)
         lv.addWidget(QLabel("Поиск микросхемы"))
         self.search=QLineEdit();self.search.setPlaceholderText("Производитель, модель, JEDEC или тип…")
         self.search.textChanged.connect(self._filter_chips);lv.addWidget(self.search)
@@ -150,15 +157,15 @@ class MainWindow(QMainWindow):
         lv.addStretch()
         split.addWidget(left)
 
-        right=QWidget();rv=QVBoxLayout(right)
+        right=QWidget();rv=QVBoxLayout(right);rv.setContentsMargins(12,12,12,12);rv.setSpacing(11)
         ops=QGroupBox("Операции");grid=QGridLayout(ops)
         self.detect_btn=QPushButton("Определить микросхему")
         self.read_btn=QPushButton("Считать")
-        self.erase_btn=QPushButton("Стереть")
+        self.erase_btn=QPushButton("Стереть");self.erase_btn.setObjectName("dangerButton")
         self.blank_btn=QPushButton("Проверить пустоту")
         self.write_btn=QPushButton("Записать")
         self.verify_btn=QPushButton("Сверить")
-        self.cancel_btn=QPushButton("Отменить операцию");self.cancel_btn.setEnabled(False)
+        self.cancel_btn=QPushButton("Отменить операцию");self.cancel_btn.setObjectName("dangerButton");self.cancel_btn.setEnabled(False)
         for i,b in enumerate((self.detect_btn,self.read_btn,self.erase_btn,self.blank_btn,self.write_btn,self.verify_btn,self.cancel_btn)):
             grid.addWidget(b,i//3,i%3)
         rv.addWidget(ops)
