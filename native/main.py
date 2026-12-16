@@ -178,6 +178,7 @@ class MainWindow(QMainWindow):
         self.worker.failed.connect(lambda error:self._operation_failed(label,error))
         self.worker.done.connect(self.worker_thread.quit);self.worker.failed.connect(self.worker_thread.quit)
         self.worker_thread.finished.connect(self.worker.deleteLater)
+        self.worker_thread.finished.connect(self._thread_finished)
         self.worker_thread.start()
 
     def _progress(self,done,total):
@@ -200,12 +201,17 @@ class MainWindow(QMainWindow):
             if result<0:self._log(label+": успешно, несовпадений нет.")
             else:self._log(f"{label}: первое несовпадение по адресу 0x{result:X}.")
         else:self._log(label+" завершено.")
-        self.worker_thread=None;self.worker=None
-
     def _operation_failed(self,label,error):
-        self._set_operation_buttons(False);self._log(f"{label}: ОШИБКА: {error}")
+        self._log(f"{label}: ОШИБКА: {error}")
         if "cancel" not in error.lower():QMessageBox.critical(self,label,str(error))
-        self.worker_thread=None;self.worker=None
+
+    def _thread_finished(self):
+        # Keep strong references to QThread/Worker until Qt confirms the
+        # worker thread has stopped; dropping them from done/failed can abort
+        # the process with "QThread: Destroyed while thread is still running".
+        self.worker_thread=None
+        self.worker=None
+        self._set_operation_buttons(False)
 
     def _run_programmer(self,label,method,*args):
         def fn():
