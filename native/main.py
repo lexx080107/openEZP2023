@@ -228,7 +228,15 @@ class MainWindow(QMainWindow):
             self._log(f"Detect: {bus}; JEDEC {result['jedec']:06X}; signature {'OK' if result['signature_ok'] else 'не совпадает'}.")
             if result["jedec"]:
                 matches=[c for c in self.chips if c.jedec==result["jedec"] and c.protocol==0]
-                if matches:self._log("Совпадения: "+", ".join(f"{c.vendor} {c.model}" for c in matches[:8]))
+                if matches:
+                    self._log("Совпадения: "+", ".join(f"{c.vendor} {c.model}" for c in matches[:8]))
+                    # Synchronize the chip selector with the first exact JEDEC match.
+                    detected=matches[0]
+                    self.search.setText(detected.model)
+                    selected_index=next((i for i,c in enumerate(self.filtered) if c.index==detected.index),-1)
+                    if selected_index>=0:
+                        self.chip_list.setCurrentIndex(selected_index)
+                        self._log(f"Выбрана микросхема: {detected.vendor} {detected.model}; объём {detected.size:,} байт.")
         elif label in ("Blank check","Verify"):
             if result<0:self._log(label+": успешно, несовпадений нет.")
             else:self._log(f"{label}: первое несовпадение по адресу 0x{result:X}.")
