@@ -391,7 +391,7 @@ class MainWindow(QMainWindow):
             self.save_bin()
         elif label=="Detect":
             bus={0:"Нет ответа",1:"SPI",2:"I²C",3:"Microwire"}.get(result["bus"],f"Bus {result['bus']}")
-            self._log(f"Detect: {bus}; JEDEC {result['jedec']:06X}; signature {'OK' if result['signature_ok'] else 'не совпадает'}.")
+            self._log(f"Detect: {bus}; JEDEC {result['jedec']:06X}.")
             if result["jedec"]:
                 matches=[c for c in self.chips if c.jedec==result["jedec"] and c.protocol==0]
                 if matches:
