@@ -156,9 +156,10 @@ class MainWindow(QMainWindow):
         self.connect_btn.setEnabled(True);self.disconnect_btn.setEnabled(False);self._set_operation_buttons(False);self._log("Программатор отключён.")
 
     def _set_operation_buttons(self,running):
-        for b in (self.detect_btn,self.read_btn,self.erase_btn,self.blank_btn,self.write_btn,self.verify_btn,self.open_btn,self.connect_btn,self.chip_list,self.search):
+        for b in (self.detect_btn,self.read_btn,self.erase_btn,self.blank_btn,self.write_btn,self.verify_btn,self.open_btn,self.chip_list,self.search):
             b.setEnabled(not running and (self.programmer is not None if b in (self.detect_btn,self.read_btn,self.erase_btn,self.blank_btn,self.write_btn,self.verify_btn) else True))
         self.cancel_btn.setEnabled(running)
+        self.connect_btn.setEnabled(not running and self.transport is None)
         self.disconnect_btn.setEnabled(not running and self.transport is not None)
 
     def _start(self,label,fn):
