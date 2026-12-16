@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 import struct
 import threading
+import sys
 import time
 
 VID, PID = 0x1FC8, 0x310B
@@ -57,7 +58,8 @@ class Chip:
         return ("SPI flash", "24xx I2C EEPROM", "93xx Microwire EEPROM", "25xx SPI EEPROM", "95xx SPI EEPROM")[self.protocol] if 0 <= self.protocol <= 4 else f"Protocol {self.protocol}"
 
 def load_chips():
-    path = Path(__file__).resolve().parents[1] / "ezp" / "chips.json"
+    frozen = getattr(sys, "_MEIPASS", None)
+    path = (Path(frozen) / "ezp" / "chips.json") if frozen else (Path(__file__).resolve().parents[1] / "ezp" / "chips.json")
     with path.open("r", encoding="utf-8") as f:
         rows = json.load(f)
     chips = []
