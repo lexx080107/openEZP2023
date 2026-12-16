@@ -50,6 +50,24 @@ QPushButton:disabled { color: #748399; background: #263345; border: 1px solid #3
 QPushButton#dangerButton { background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #d85b62, stop:1 #9f303c); border: 1px solid #ed8589; border-bottom: 3px solid #70232c; }
 QPushButton#dangerButton:hover { background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #ef7379, stop:1 #b83c48); }
 QPushButton#dangerButton:pressed { background: #7e2630; }
+QPushButton#successButton { background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #28b889, stop:1 #14785f); border: 1px solid #54d6ad; border-bottom: 3px solid #0d5142; }
+QPushButton#successButton:hover { background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #42d4a7, stop:1 #1c9878); border-color: #83f0cc; }
+QPushButton#successButton:pressed { background: #105b49; }
+QPushButton#detectButton { background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #38bde8, stop:1 #167da8); border: 1px solid #70ddfa; border-bottom: 3px solid #10516e; }
+QPushButton#detectButton:hover { background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #63d5f4, stop:1 #2399c8); }
+QPushButton#readButton { background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4e9cf4, stop:1 #315fb9); border: 1px solid #83baff; border-bottom: 3px solid #1e3e7d; }
+QPushButton#readButton:hover { background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #72b4ff, stop:1 #3d78d8); }
+QPushButton#checkButton { background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #e7b64f, stop:1 #a66c20); border: 1px solid #ffdc83; border-bottom: 3px solid #704713; color: #20180b; }
+QPushButton#checkButton:hover { background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #ffcf69, stop:1 #c1842b); }
+QPushButton#writeButton { background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #a78bfa, stop:1 #6848bd); border: 1px solid #c8b7ff; border-bottom: 3px solid #39266f; }
+QPushButton#writeButton:hover { background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #bca8ff, stop:1 #8061d8); }
+QPushButton#verifyButton { background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #55c5a1, stop:1 #267c71); border: 1px solid #8ce2c5; border-bottom: 3px solid #164b47; }
+QPushButton#verifyButton:hover { background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #76dfba, stop:1 #32998b); }
+QPushButton#driverButton { background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #f0a85a, stop:1 #b9672b); border: 1px solid #ffd09a; border-bottom: 3px solid #713c20; color: #21150c; }
+QPushButton#driverButton:hover { background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #ffc27b, stop:1 #d17c3c); }
+QPushButton#fileButton, QPushButton#mutedButton, QPushButton#cancelButton { background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #56677f, stop:1 #34445a); border: 1px solid #8296b1; border-bottom: 3px solid #202c3c; }
+QPushButton#fileButton:hover, QPushButton#mutedButton:hover, QPushButton#cancelButton:hover { background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #7188a6, stop:1 #435a75); }
+QPushButton#cancelButton:disabled { color: #748399; background: #263345; border: 1px solid #344256; }
 QCheckBox { spacing: 9px; color: #cbd7e7; padding: 4px; }
 QCheckBox::indicator { width: 17px; height: 17px; border-radius: 5px; background: #0c1420; border: 1px solid #52657e; }
 QCheckBox::indicator:checked { background: #347ed0; border: 1px solid #69adff; }
@@ -145,15 +163,15 @@ class MainWindow(QMainWindow):
         top=QHBoxLayout(); top.setSpacing(10)
         self.status=QLabel("● Не подключён")
         self.status.setStyleSheet("font-weight:700;color:#f0b45b;background:#332719;border:1px solid #75542b;border-radius:10px;padding:7px 12px")
-        self.connect_btn=QPushButton("Подключить программатор")
-        self.disconnect_btn=QPushButton("Отключить программатор");self.disconnect_btn.setEnabled(False)
+        self.connect_btn=QPushButton("Подключить программатор");self.connect_btn.setObjectName("successButton")
+        self.disconnect_btn=QPushButton("Отключить программатор");self.disconnect_btn.setObjectName("mutedButton");self.disconnect_btn.setEnabled(False)
         self.connect_btn.clicked.connect(self.connect_device)
         self.disconnect_btn.clicked.connect(self.disconnect_device)
         brand=QLabel("EZP2023+")
         brand.setStyleSheet("font-size:18pt;font-weight:800;color:#f4f8ff;letter-spacing:1px;padding:2px 8px")
         self.driver_status=QLabel("● Проверка драйвера…")
         self.driver_status.setStyleSheet("font-weight:700;color:#f0b45b;background:#332719;border:1px solid #75542b;border-radius:10px;padding:7px 10px")
-        self.driver_install_btn=QPushButton("Установить драйвер")
+        self.driver_install_btn=QPushButton("Установить драйвер");self.driver_install_btn.setObjectName("driverButton")
         self.driver_install_btn.clicked.connect(self.install_driver)
         top.addWidget(brand);top.addStretch();top.addWidget(self.driver_status);top.addWidget(self.driver_install_btn);top.addWidget(self.status);top.addWidget(self.connect_btn);top.addWidget(self.disconnect_btn)
         outer.addLayout(top)
@@ -173,13 +191,13 @@ class MainWindow(QMainWindow):
 
         right=QWidget();rv=QVBoxLayout(right);rv.setContentsMargins(12,12,12,12);rv.setSpacing(11)
         ops=QGroupBox("Операции");grid=QGridLayout(ops)
-        self.detect_btn=QPushButton("Определить микросхему")
-        self.read_btn=QPushButton("Считать")
+        self.detect_btn=QPushButton("Определить микросхему");self.detect_btn.setObjectName("detectButton")
+        self.read_btn=QPushButton("Считать");self.read_btn.setObjectName("readButton")
         self.erase_btn=QPushButton("Стереть");self.erase_btn.setObjectName("dangerButton")
-        self.blank_btn=QPushButton("Проверить пустоту")
-        self.write_btn=QPushButton("Записать")
-        self.verify_btn=QPushButton("Сверить")
-        self.cancel_btn=QPushButton("Отменить операцию");self.cancel_btn.setObjectName("dangerButton");self.cancel_btn.setEnabled(False)
+        self.blank_btn=QPushButton("Проверить пустоту");self.blank_btn.setObjectName("checkButton")
+        self.write_btn=QPushButton("Записать");self.write_btn.setObjectName("writeButton")
+        self.verify_btn=QPushButton("Сверить");self.verify_btn.setObjectName("verifyButton")
+        self.cancel_btn=QPushButton("Отменить операцию");self.cancel_btn.setObjectName("cancelButton");self.cancel_btn.setEnabled(False)
         for i,b in enumerate((self.detect_btn,self.read_btn,self.erase_btn,self.blank_btn,self.write_btn,self.verify_btn,self.cancel_btn)):
             grid.addWidget(b,i//3,i%3)
         rv.addWidget(ops)
@@ -187,7 +205,7 @@ class MainWindow(QMainWindow):
         self.verify_after=QCheckBox("Проверить после записи");self.verify_after.setChecked(True)
         opts=QHBoxLayout();opts.addWidget(self.erase_before);opts.addWidget(self.verify_after);opts.addStretch();rv.addLayout(opts)
         self.file_label=QLabel("Файл не выбран")
-        file_row=QHBoxLayout();self.open_btn=QPushButton("Открыть файл BIN");self.save_btn=QPushButton("Сохранить файл BIN")
+        file_row=QHBoxLayout();self.open_btn=QPushButton("Открыть файл BIN");self.open_btn.setObjectName("fileButton");self.save_btn=QPushButton("Сохранить файл BIN");self.save_btn.setObjectName("successButton")
         self.open_btn.clicked.connect(self.open_bin);self.save_btn.clicked.connect(self.save_bin)
         file_row.addWidget(self.open_btn);file_row.addWidget(self.save_btn);file_row.addWidget(self.file_label);rv.addLayout(file_row)
         self.progress=QProgressBar();self.progress.setRange(0,100);self.progress.setValue(0);rv.addWidget(self.progress)
