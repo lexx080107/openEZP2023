@@ -224,7 +224,7 @@ class Programmer:
                 # Set the SPI Write Enable Latch explicitly before the
                 # programmer's high-level chip-erase command. This is
                 # harmless if the firmware also issues WREN internally.
-                wren_reply = self.command(spi_packet(b"\\x06"),True,cancel)
+                wren_reply = self.command(spi_packet(b"\x06"),True,cancel)
                 logging.info("Erase: SPI WREN (06h) sent; reply[0:8]=%s", wren_reply[:8].hex())
                 pkt=erase_packet(self.t.rev,ERASE_CHIP_ARG)
                 logging.info("Erase: SPI chip-erase packet=%s", bytes(pkt).hex())
