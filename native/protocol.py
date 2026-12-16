@@ -58,8 +58,23 @@ class Chip:
         return ("SPI flash", "24xx I2C EEPROM", "93xx Microwire EEPROM", "25xx SPI EEPROM", "95xx SPI EEPROM")[self.protocol] if 0 <= self.protocol <= 4 else f"Protocol {self.protocol}"
 
 def load_chips():
+    module_dir = Path(__file__).resolve().parent
+    candidates = []
+    # PyInstaller one-folder builds place bundled data beside the frozen modules.
     frozen = getattr(sys, "_MEIPASS", None)
-    path = (Path(frozen) / "ezp" / "chips.json") if frozen else (Path(__file__).resolve().parents[1] / "ezp" / "chips.json")
+    if frozen:
+        candidates.append(Path(frozen) / "ezp" / "chips.json")
+    candidates.extend((
+        module_dir / "ezp" / "chips.json",
+        Path(sys.executable).resolve().parent / "_internal" / "ezp" / "chips.json",
+        module_dir.parent / "ezp" / "chips.json",
+    ))
+    path = next((candidate for candidate in candidates if candidate.is_file()), None)
+    if path is None:
+        searched = "\\n".join(str(candidate) for candidate in candidates)
+        raise FileNotFoundError(
+            "Не найдена база микросхем ezp/chips.json. Проверены пути:\\n" + searched
+        )
     with path.open("r", encoding="utf-8") as f:
         rows = json.load(f)
     chips = []
