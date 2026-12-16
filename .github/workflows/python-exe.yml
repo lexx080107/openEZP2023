@@ -45,6 +45,9 @@ jobs:
           $config = "libwdi-src/msvc/config.h"
           $content = Get-Content $config -Raw
           $content = $content -replace "(?m)^#define WDK_DIR.*$", "// WDK_DIR intentionally disabled: Windows 10/11 use inbox WinUSB"
+          $content = $content -replace "(?m)^#define LIBUSB0_DIR.*$", "// LIBUSB0_DIR disabled: EZP2023 uses WinUSB only"
+          $content = $content -replace "(?m)^#define LIBUSBK_DIR.*$", "// LIBUSBK_DIR disabled: EZP2023 uses WinUSB only"
+          $content = $content -replace "(?m)^#define OPT_ARM\s*$", "// OPT_ARM disabled: build x64 installer only"
           Set-Content -Path $config -Value $content -NoNewline
           # The upstream solution marks ARM64 as buildable even for the x64 configuration.
           # Disable only that ARM64 project; keep the x64 installer and Win32 embedder mappings intact.
