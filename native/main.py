@@ -2,6 +2,10 @@ from __future__ import annotations
 
 import sys
 import threading
+import logging
+import faulthandler
+import os
+import traceback
 from pathlib import Path
 
 from PySide6.QtCore import QObject, QThread, Signal, Qt
@@ -15,6 +19,15 @@ from PySide6.QtWidgets import (
 from protocol import load_chips, Programmer, CLOCKS
 from usb_transport import USBTransport
 
+# Write fatal/native crash diagnostics outside the PyInstaller bundle.
+_diag_dir = Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "EZP2023-Native"
+_diag_dir.mkdir(parents=True, exist_ok=True)
+_diag_file = (_diag_dir / "diagnostics.log").open("a", encoding="utf-8", buffering=1)
+logging.basicConfig(stream=_diag_file, level=logging.DEBUG,
+                    format="%(asctime)s %(levelname)s %(threadName)s %(message)s")
+faulthandler.enable(file=_diag_file, all_threads=True)
+logging.info("===== EZP2023 Native start; Python=%s; executable=%s =====", sys.version, sys.executable)
+
 class Worker(QObject):
     progress=Signal(int,int)
     done=Signal(object)
@@ -22,8 +35,14 @@ class Worker(QObject):
     def __init__(self,fn):
         super().__init__();self.fn=fn
     def run(self):
-        try:self.done.emit(self.fn())
-        except Exception as e:self.failed.emit(str(e))
+        logging.info("Worker started")
+        try:
+            result=self.fn()
+            logging.info("Worker completed")
+            self.done.emit(result)
+        except Exception as e:
+            logging.exception("Worker failed")
+            self.failed.emit(str(e))
 
 class MainWindow(QMainWindow):
     def __init__(self):
@@ -219,7 +238,9 @@ class MainWindow(QMainWindow):
             return getattr(self.programmer,method)(*args,self.cancel_event)
         self._start(label,fn)
 
-    def detect(self):self._run_programmer("Detect","detect",self.selected)
+    def detect(self):
+        logging.info("Detect clicked; chip=%r; transport=%r", self.selected, self.transport)
+        self._run_programmer("Detect","detect",self.selected)
     def read_chip(self):self._run_programmer("Read","read",self.selected)
     def erase_chip(self):
         if QMessageBox.question(self,"Подтверждение","Полностью стереть выбранную микросхему?")!=QMessageBox.Yes:return
@@ -282,6 +303,7 @@ class MainWindow(QMainWindow):
         event.accept()
 
 def main():
+    logging.info("Starting Qt application")
     app=QApplication(sys.argv)
     app.setStyle("Fusion")
     w=MainWindow();w.show()
