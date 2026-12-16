@@ -224,7 +224,7 @@ class Programmer:
                 # W25Q64 and other SPI NOR parts require the Write Enable
                 # Latch before accepting Chip Erase. Use the programmer's
                 # raw-SPI passthrough, then issue the EZP high-level erase.
-                wren_reply = self.command(spi_packet(b"\\x06"),True,cancel)
+                wren_reply = self.command(spi_packet(b"\x06"),True,cancel)
                 logging.info("Erase: SPI WREN (06h) sent; reply[0:8]=%s", wren_reply[:8].hex())
                 pkt=erase_packet(self.t.rev,ERASE_CHIP_ARG)
                 logging.info("Erase: SPI chip-erase packet=%s", bytes(pkt).hex())
