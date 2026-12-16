@@ -34,6 +34,8 @@ jobs:
           python -m pip install -r native/requirements.txt
       - name: Run native protocol regression tests
         run: python -m unittest discover -s native -p "test_*.py" -v
+      - name: Set up MSBuild
+        uses: microsoft/setup-msbuild@v2
       - name: Build minimal EZP2023+ WinUSB installer (libwdi)
         shell: pwsh
         run: |
