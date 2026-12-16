@@ -87,9 +87,7 @@ class MainWindow(QMainWindow):
         self.clock=QComboBox();self.clock.addItems(CLOCKS);lv.addWidget(QLabel("Частота SPI"));lv.addWidget(self.clock)
         self.fast_read=QCheckBox("Чтение блоками по 64 КБ (экспериментально)")
         lv.addWidget(self.fast_read)
-        warning=QLabel("ВНИМАНИЕ: микросхемам 1.8 В необходим адаптер 1.8 В.")
-        warning.setWordWrap(True);warning.setStyleSheet("color:#b45309;font-weight:600")
-        lv.addWidget(warning);lv.addStretch()
+        lv.addStretch()
         split.addWidget(left)
 
         right=QWidget();rv=QVBoxLayout(right)
@@ -159,10 +157,10 @@ class MainWindow(QMainWindow):
             self.transport=USBTransport.connect()
             self.programmer=Programmer(self.transport,clock=self.clock.currentIndex(),
                 read_chunk=65536 if self.fast_read.isChecked() else 0)
-            self.status.setText(f"Подключён · Rev {'B' if self.transport.rev else 'A'}")
+            self.status.setText("Подключён")
             self.status.setStyleSheet("font-weight:600;color:#15803d")
             self.connect_btn.setEnabled(False);self.disconnect_btn.setEnabled(True)
-            self._log(f"USB: {self.transport.product or 'неизвестная ревизия'}; Rev {'B' if self.transport.rev else 'A'}")
+            self._log(f"USB: {self.transport.product or 'устройство подключено'}")
             self._set_operation_buttons(False)
         except Exception as e:
             QMessageBox.critical(self,"Ошибка подключения",str(e));self._log(f"Ошибка USB: {e}")
