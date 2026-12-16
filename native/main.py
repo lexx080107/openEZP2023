@@ -6,9 +6,14 @@ import logging
 import faulthandler
 import os
 import traceback
+import subprocess
 from pathlib import Path
+try:
+    import winreg
+except ImportError:
+    winreg = None
 
-from PySide6.QtCore import QObject, QThread, Signal, Slot, Qt, QEvent, QPropertyAnimation, QEasingCurve
+from PySide6.QtCore import QObject, QThread, Signal, Slot, Qt, QEvent, QPropertyAnimation, QEasingCurve, QTimer
 from PySide6.QtGui import QAction, QFont, QColor
 from PySide6.QtWidgets import QGraphicsDropShadowEffect
 from PySide6.QtWidgets import (
@@ -123,8 +128,13 @@ class MainWindow(QMainWindow):
         self.worker_thread=None
         self.worker=None
         self._active_label=""
+        self._zadig_process=None
+        self._driver_poll_timer=QTimer(self)
+        self._driver_poll_timer.setInterval(1200)
+        self._driver_poll_timer.timeout.connect(self._poll_driver_installer)
         self._build()
         self._button_feedback = [ButtonFeedback(b) for b in self.findChildren(QPushButton)]
+        self.refresh_driver_status()
         self._filter_chips()
         self._log(f"База микросхем загружена: {len(self.chips)} записей.")
         self._log("Нативная версия. Подключите EZP2023+ с драйвером WinUSB.")
@@ -141,7 +151,11 @@ class MainWindow(QMainWindow):
         self.disconnect_btn.clicked.connect(self.disconnect_device)
         brand=QLabel("EZP2023+")
         brand.setStyleSheet("font-size:18pt;font-weight:800;color:#f4f8ff;letter-spacing:1px;padding:2px 8px")
-        top.addWidget(brand);top.addStretch();top.addWidget(self.status);top.addWidget(self.connect_btn);top.addWidget(self.disconnect_btn)
+        self.driver_status=QLabel("● Проверка драйвера…")
+        self.driver_status.setStyleSheet("font-weight:700;color:#f0b45b;background:#332719;border:1px solid #75542b;border-radius:10px;padding:7px 10px")
+        self.driver_install_btn=QPushButton("Установить драйвер")
+        self.driver_install_btn.clicked.connect(self.install_driver)
+        top.addWidget(brand);top.addStretch();top.addWidget(self.driver_status);top.addWidget(self.driver_install_btn);top.addWidget(self.status);top.addWidget(self.connect_btn);top.addWidget(self.disconnect_btn)
         outer.addLayout(top)
         split=QSplitter(Qt.Horizontal);outer.addWidget(split,1)
 
@@ -218,6 +232,98 @@ class MainWindow(QMainWindow):
             f"{'⚠ НУЖЕН АДАПТЕР 1.8 В' if c.needs_18v else ''}")
         if c.needs_18v:self.chip_info.setStyleSheet("color:#b45309;font-weight:600")
         else:self.chip_info.setStyleSheet("")
+
+    def _winusb_installed(self):
+        """Check the service bound to the EZP2023+ device in the Windows device registry."""
+        if winreg is None:
+            return False
+        root_path = r"SYSTEM\\CurrentControlSet\\Enum\\USB\\VID_1FC8&PID_310B"
+        try:
+            with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, root_path) as root:
+                count = winreg.QueryInfoKey(root)[0]
+                for i in range(count):
+                    instance = winreg.EnumKey(root, i)
+                    try:
+                        with winreg.OpenKey(root, instance) as dev_key:
+                            service, _ = winreg.QueryValueEx(dev_key, "Service")
+                            if str(service).casefold() == "winusb":
+                                return True
+                    except OSError:
+                        continue
+        except OSError:
+            return False
+        return False
+
+    def refresh_driver_status(self):
+        if winreg is None:
+            self.driver_status.setText("● Только Windows")
+            self.driver_status.setStyleSheet("font-weight:700;color:#f0b45b;background:#332719;border:1px solid #75542b;border-radius:10px;padding:7px 10px")
+            return False
+        installed = self._winusb_installed()
+        if installed:
+            self.driver_status.setText("● Драйвер WinUSB установлен")
+            self.driver_status.setStyleSheet("font-weight:700;color:#70e0a1;background:#173328;border:1px solid #286747;border-radius:10px;padding:7px 10px")
+            self.driver_install_btn.setText("Драйвер установлен")
+        else:
+            self.driver_status.setText("● Драйвер WinUSB не установлен")
+            self.driver_status.setStyleSheet("font-weight:700;color:#f0b45b;background:#332719;border:1px solid #75542b;border-radius:10px;padding:7px 10px")
+            self.driver_install_btn.setText("Установить драйвер")
+        return installed
+
+    def install_driver(self):
+        if winreg is None:
+            QMessageBox.information(self, "Драйвер WinUSB", "Установка драйвера доступна только в Windows.")
+            return
+        if self._winusb_installed():
+            self.refresh_driver_status()
+            QMessageBox.information(self, "Драйвер установлен", "Для EZP2023+ уже установлен драйвер WinUSB.")
+            return
+        base = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
+        zadig = base / "zadig.exe"
+        if not zadig.is_file():
+            QMessageBox.critical(self, "Нет установщика", "Не найден встроенный установщик Zadig. Пересоберите программу из полного ZIP-пакета.")
+            return
+        answer = QMessageBox.warning(
+            self, "Установка драйвера WinUSB",
+            "Подключите EZP2023+ к USB.
+
+"
+            "Откроется Zadig. В списке устройств выберите ТОЛЬКО EZP2023+ "
+            "с USB ID 1FC8:310B, затем выберите WinUSB и нажмите Install Driver "
+            "или Replace Driver.
+
+"
+            "ВНИМАНИЕ: замена драйвера может отключить работу заводской программы "
+            "EZP2023+ до возврата её исходного драйвера. Не выбирайте другие USB-устройства.
+
+"
+            "Продолжить?",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No
+        )
+        if answer != QMessageBox.StandardButton.Yes:
+            return
+        try:
+            self._zadig_process = subprocess.Popen([str(zadig)])
+            self.driver_status.setText("● Ожидается установка WinUSB…")
+            self.driver_status.setStyleSheet("font-weight:700;color:#8dbbff;background:#172b43;border:1px solid #345b83;border-radius:10px;padding:7px 10px")
+            self._driver_poll_timer.start()
+            self._log("Открыт Zadig. Выберите EZP2023+ (1FC8:310B) и драйвер WinUSB.")
+        except Exception as e:
+            QMessageBox.critical(self, "Не удалось запустить установщик", str(e))
+            self._log(f"Ошибка запуска Zadig: {e}")
+
+    def _poll_driver_installer(self):
+        if self._zadig_process is not None and self._zadig_process.poll() is None:
+            return
+        self._driver_poll_timer.stop()
+        self._zadig_process = None
+        if self.refresh_driver_status():
+            self._log("Драйвер WinUSB установлен для EZP2023+.")
+            QMessageBox.information(self, "Готово", "Драйвер WinUSB установлен. Переподключите EZP2023+ к USB.")
+        else:
+            self._log("Zadig закрыт. Установка WinUSB не подтверждена.")
+            QMessageBox.warning(self, "Драйвер не подтверждён", "WinUSB для EZP2023+ не обнаружен. Проверьте, что в Zadig выбрано устройство 1FC8:310B и установлен именно WinUSB.")
 
     def connect_device(self):
         try:
