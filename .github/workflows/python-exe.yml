@@ -46,7 +46,8 @@ jobs:
           $content = Get-Content $config -Raw
           $content = $content -replace "(?m)^#define WDK_DIR.*$", "// WDK_DIR intentionally disabled: Windows 10/11 use inbox WinUSB"
           Set-Content -Path $config -Value $content -NoNewline
-          msbuild "libwdi-src/examples/.msvc/wdi-simple.vcxproj" /m /p:Configuration=Release /p:Platform=x64 /p:WindowsTargetPlatformVersion=10.0
+          # Build through the upstream solution: it maps the x86 helper and embedder projects to Win32 while building the host utility for x64.
+          msbuild "libwdi-src/libwdi.sln" /t:wdi-simple /m /p:Configuration=Release /p:Platform=x64 /p:WindowsTargetPlatformVersion=10.0
           $helper = "libwdi-src/x64/Release/examples/wdi-simple.exe"
           if (!(Test-Path $helper)) { throw "Minimal libwdi installer was not produced: $helper" }
           Copy-Item $helper "native/ezp-driver-installer.exe" -Force
