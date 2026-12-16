@@ -143,6 +143,7 @@ class MainWindow(QMainWindow):
             self.status.setStyleSheet("font-weight:600;color:#15803d")
             self.connect_btn.setEnabled(False);self.disconnect_btn.setEnabled(True)
             self._log(f"USB: {self.transport.product or 'неизвестная ревизия'}; Rev {'B' if self.transport.rev else 'A'}")
+            self._set_operation_buttons(False)
         except Exception as e:
             QMessageBox.critical(self,"Ошибка подключения",str(e));self._log(f"Ошибка USB: {e}")
 
@@ -152,7 +153,7 @@ class MainWindow(QMainWindow):
             except Exception as e:self._log(f"Отключение: {e}")
         self.transport=None;self.programmer=None
         self.status.setText("Не подключён");self.status.setStyleSheet("font-weight:600;color:#b45309")
-        self.connect_btn.setEnabled(True);self.disconnect_btn.setEnabled(False);self._log("Программатор отключён.")
+        self.connect_btn.setEnabled(True);self.disconnect_btn.setEnabled(False);self._set_operation_buttons(False);self._log("Программатор отключён.")
 
     def _set_operation_buttons(self,running):
         for b in (self.detect_btn,self.read_btn,self.erase_btn,self.blank_btn,self.write_btn,self.verify_btn,self.open_btn,self.connect_btn,self.chip_list,self.search):
@@ -206,12 +207,10 @@ class MainWindow(QMainWindow):
         self.worker_thread=None;self.worker=None
 
     def _run_programmer(self,label,method,*args):
-        worker_ref={}
         def fn():
-            self.programmer.progress=lambda d,t:worker_ref["w"].progress.emit(d,t)
+            self.programmer.progress=lambda d,t:self.worker.progress.emit(d,t)
             return getattr(self.programmer,method)(*args,self.cancel_event)
         self._start(label,fn)
-        if self.worker:worker_ref["w"]=self.worker
 
     def detect(self):self._run_programmer("Detect","detect",self.selected)
     def read_chip(self):self._run_programmer("Read","read",self.selected)
