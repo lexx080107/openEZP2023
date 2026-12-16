@@ -28,14 +28,14 @@ jobs:
           python-version: "3.12"
           cache: pip
           cache-dependency-path: native/requirements.txt
+      - name: Set up MSBuild
+        uses: microsoft/setup-msbuild@v2
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
           python -m pip install -r native/requirements.txt
       - name: Run native protocol regression tests
         run: python -m unittest discover -s native -p "test_*.py" -v
-      - name: Set up MSBuild
-        uses: microsoft/setup-msbuild@v2
       - name: Build minimal EZP2023+ WinUSB installer (libwdi)
         shell: pwsh
         run: |
@@ -44,22 +44,7 @@ jobs:
           # Windows 10/11 provide WinUSB in-box; do not require obsolete WDF co-installers.
           $config = "libwdi-src/msvc/config.h"
           $content = Get-Content $config -Raw
-          $content = $content -replace '(?m)^#define WDK_DIR .*      - name: Build standalone application
-        working-directory: native
-        run: |
-          python -m PyInstaller --noconfirm --clean --windowed --name EZP2023-Native --add-data "../ezp/chips.json;ezp" --add-binary "ezp-driver-installer.exe;." --collect-all usb --collect-all libusb_package --collect-all PySide6 main.py
-      - name: Package application
-        shell: pwsh
-        run: |
-          Compress-Archive -Path "native/dist/EZP2023-Native" -DestinationPath "EZP2023-Native-Windows-x64.zip" -Force
-      - name: Upload Windows build
-        uses: actions/upload-artifact@v4
-        with:
-          name: EZP2023-Native-Windows-x64
-          path: EZP2023-Native-Windows-x64.zip
-          if-no-files-found: error
-          retention-days: 30
-, '// WDK_DIR intentionally disabled: Windows 10/11 use inbox WinUSB'
+          $content = $content -replace "(?m)^#define WDK_DIR.*$", "// WDK_DIR intentionally disabled: Windows 10/11 use inbox WinUSB"
           Set-Content -Path $config -Value $content -NoNewline
           msbuild "libwdi-src/examples/.msvc/wdi-simple.vcxproj" /m /p:Configuration=Release /p:Platform=x64 /p:WindowsTargetPlatformVersion=10.0
           $helper = "libwdi-src/x64/Release/examples/wdi-simple.exe"
@@ -68,7 +53,7 @@ jobs:
       - name: Build standalone application
         working-directory: native
         run: |
-          python -m PyInstaller --noconfirm --clean --windowed --name EZP2023-Native --add-data "../ezp/chips.json;ezp" --add-binary "zadig.exe;." --collect-all usb --collect-all libusb_package --collect-all PySide6 main.py
+          python -m PyInstaller --noconfirm --clean --windowed --name EZP2023-Native --add-data "../ezp/chips.json;ezp" --add-binary "ezp-driver-installer.exe;." --collect-all usb --collect-all libusb_package --collect-all PySide6 main.py
       - name: Package application
         shell: pwsh
         run: |
