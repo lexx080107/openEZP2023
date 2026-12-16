@@ -132,8 +132,7 @@ class MainWindow(QMainWindow):
         self.filtered=[c for c in self.chips if not q or q in " ".join((c.type,c.vendor,c.model,f"{c.jedec:06X}")).casefold()]
         self.chip_list.blockSignals(True);self.chip_list.clear()
         for c in self.filtered[:1200]:
-            suffix=f"  [{c.jedec:06X}]" if c.jedec else ""
-            self.chip_list.addItem(f"{c.vendor} {c.model}{suffix}",c.index)
+            self.chip_list.addItem(f"{c.vendor} {c.model}",c.index)
         if old is not None:
             idx=next((i for i,c in enumerate(self.filtered) if c.index==old),-1)
             if idx>=0:self.chip_list.setCurrentIndex(idx)
