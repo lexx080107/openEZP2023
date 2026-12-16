@@ -215,22 +215,39 @@ class Programmer:
         return self._compare(c,len(data),chk,cancel)
 
     def erase(self,c,cancel):
+        logging.info("Erase: requested chip=%s protocol=%s size=%s timing=%s revision=%s",
+                     c.model, c.protocol, c.size, c.timing, self.t.rev)
         self._check(c,cancel)
+        logging.info("Erase: presence check passed for %s", c.model)
         def run():
             if c.protocol==0:
-                self.command(erase_packet(self.t.rev,ERASE_CHIP_ARG),False,cancel)
+                pkt=erase_packet(self.t.rev,ERASE_CHIP_ARG)
+                logging.info("Erase: SPI chip-erase packet=%s", bytes(pkt).hex())
+                self.command(pkt,False,cancel)
+                logging.info("Erase: chip-erase command sent; polling status every %.3fs", self.poll_interval)
                 for i in range(c.timing+1):
                     if cancel.wait(self.poll_interval): raise InterruptedError("Operation cancelled")
                     r=self.command(status_packet(),True,cancel)
-                    if not (r[0]&1): self._progress(c.timing,c.timing); return
+                    logging.info("Erase: status poll=%d reply[0:8]=%s status_byte0=0x%02X busy=%s",
+                                 i, r[:8].hex(), r[0], bool(r[0]&1))
+                    if not (r[0]&1):
+                        logging.info("Erase: device reported READY after %d polls", i+1)
+                        self._progress(c.timing,c.timing); return
                     self._progress(i,c.timing)
+                logging.error("Erase: status remained BUSY for %d polls", c.timing+1)
                 raise TimeoutError("Не завершилось стирание до истечения тайм-аута")
             if c.protocol==2:
-                self.command(erase_packet(self.t.rev,c.timing),False,cancel); return
+                pkt=erase_packet(self.t.rev,c.timing)
+                logging.info("Erase: Microwire packet=%s", bytes(pkt).hex())
+                self.command(pkt,False,cancel); return
             page=max(1,c.page)
+            logging.info("Erase: page mode page=%d size=%d", page, c.size)
             for addr in range(0,c.size,page):
                 if cancel.is_set(): raise InterruptedError("Operation cancelled")
-                self.command(erase_packet(self.t.rev,addr),False,cancel)
+                pkt=erase_packet(self.t.rev,addr)
+                if addr==0 or addr+page>=c.size:
+                    logging.info("Erase: page command address=0x%X packet=%s", addr, bytes(pkt).hex())
+                self.command(pkt,False,cancel)
                 self._progress(min(addr+page,c.size),c.size)
         return self._session(c,run,cancel)
 
