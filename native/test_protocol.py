@@ -32,7 +32,7 @@ class FakeTransport:
         elif op == OP_CONFIGURE:
             self.reply = bytes(64)
         elif op == OP_ERASE:
-            self.memory[:] = b"\\xff" * len(self.memory)
+            self.memory[:] = b"\xff" * len(self.memory)
         elif op == OP_STATUS:
             # Simulate the stale READY response observed in the field log.
             self.reply = bytes(64)
@@ -77,7 +77,7 @@ class EraseRegressionTests(unittest.TestCase):
         self.assertIn(OP_STREAM, ops)
         self.assertEqual(ops[ops.index(OP_CONFIGURE) - 1], OP_END)
         self.assertNotIn(0x0B, ops, "speculative raw-SPI WREN must not be sent")
-        self.assertEqual(transport.memory, b"\\xff" * chip.size)
+        self.assertEqual(transport.memory, b"\xff" * chip.size)
 
 
 if __name__ == "__main__":
