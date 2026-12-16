@@ -237,7 +237,7 @@ class MainWindow(QMainWindow):
         """Check the service bound to the EZP2023+ device in the Windows device registry."""
         if winreg is None:
             return False
-        root_path = r"SYSTEM\\CurrentControlSet\\Enum\\USB\\VID_1FC8&PID_310B"
+        root_path = r"SYSTEM\CurrentControlSet\Enum\USB\VID_1FC8&PID_310B"
         try:
             with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, root_path) as root:
                 count = winreg.QueryInfoKey(root)[0]
@@ -285,18 +285,12 @@ class MainWindow(QMainWindow):
             return
         answer = QMessageBox.warning(
             self, "Установка драйвера WinUSB",
-            "Подключите EZP2023+ к USB.
-
-"
+            "Подключите EZP2023+ к USB.\\n\\n"
             "Откроется Zadig. В списке устройств выберите ТОЛЬКО EZP2023+ "
             "с USB ID 1FC8:310B, затем выберите WinUSB и нажмите Install Driver "
-            "или Replace Driver.
-
-"
+            "или Replace Driver.\\n\\n"
             "ВНИМАНИЕ: замена драйвера может отключить работу заводской программы "
-            "EZP2023+ до возврата её исходного драйвера. Не выбирайте другие USB-устройства.
-
-"
+            "EZP2023+ до возврата её исходного драйвера. Не выбирайте другие USB-устройства.\\n\\n"
             "Продолжить?",
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
             QMessageBox.StandardButton.No
