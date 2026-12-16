@@ -4,6 +4,7 @@ from __future__ import annotations
 import usb.core
 import usb.util
 import usb.backend.libusb1
+import logging
 
 from protocol import VID, PID, REV_A, REV_B, ENDPOINTS
 
@@ -49,15 +50,20 @@ class USBTransport:
         return cls(dev,intf,rev,product)
 
     def write_command(self,data):
+        logging.info("USB command OUT endpoint=0x%02X length=%d", self.cmd_ep, len(data))
         n=self.device.write(self.cmd_ep,data,timeout=5000)
         if n!=len(data): raise IOError(f"Короткая USB-запись команды: {n}/{len(data)}")
 
     def write_data(self,data):
+        logging.info("USB data OUT endpoint=0x%02X length=%d", self.data_ep, len(data))
         n=self.device.write(self.data_ep,data,timeout=15000)
         if n!=len(data): raise IOError(f"Короткая USB-запись данных: {n}/{len(data)}")
 
     def read(self,n):
-        return bytes(self.device.read(self.in_ep,n,timeout=15000))
+        logging.info("USB IN endpoint=0x%02X requested=%d", self.in_ep, n)
+        result=bytes(self.device.read(self.in_ep,n,timeout=15000))
+        logging.info("USB IN received=%d", len(result))
+        return result
 
     def close(self):
         if not self.closed:
