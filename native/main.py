@@ -8,8 +8,9 @@ import os
 import traceback
 from pathlib import Path
 
-from PySide6.QtCore import QObject, QThread, Signal, Slot, Qt
-from PySide6.QtGui import QAction, QFont
+from PySide6.QtCore import QObject, QThread, Signal, Slot, Qt, QEvent, QPropertyAnimation, QEasingCurve
+from PySide6.QtGui import QAction, QFont, QColor
+from PySide6.QtWidgets import QGraphicsDropShadowEffect
 from PySide6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QGridLayout,
     QLabel, QPushButton, QLineEdit, QComboBox, QTextEdit, QProgressBar,
@@ -27,6 +28,64 @@ logging.basicConfig(stream=_diag_file, level=logging.DEBUG,
                     format="%(asctime)s %(levelname)s %(threadName)s %(message)s")
 faulthandler.enable(file=_diag_file, all_threads=True)
 logging.info("===== EZP2023 Native start; Python=%s; executable=%s =====", sys.version, sys.executable)
+
+APP_STYLE = """
+QMainWindow, QWidget { background: #101722; color: #e6edf7; font-family: "Segoe UI"; font-size: 10pt; }
+QLabel { color: #d7e0ee; }
+QGroupBox { background: #172231; border: 1px solid #2b3b50; border-radius: 12px; margin-top: 14px; padding: 18px 12px 12px 12px; font-weight: 700; color: #f0f5fc; }
+QGroupBox::title { subcontrol-origin: margin; left: 14px; padding: 0 7px; color: #8dbbff; }
+QLineEdit, QComboBox, QTextEdit { background: #0c1420; color: #e8eef8; border: 1px solid #34465e; border-radius: 8px; padding: 9px 11px; selection-background-color: #3478d4; }
+QLineEdit:focus, QComboBox:focus, QTextEdit:focus { border: 1px solid #55a1ff; }
+QComboBox::drop-down { border: 0; width: 28px; }
+QComboBox QAbstractItemView { background: #172231; color: #e8eef8; selection-background-color: #285d9f; border: 1px solid #34465e; }
+QPushButton { color: #f7fbff; background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #3b82d6, stop:1 #245a9c); border: 1px solid #5597e2; border-bottom: 3px solid #173f70; border-radius: 9px; padding: 10px 15px; min-height: 20px; font-weight: 650; }
+QPushButton:hover { background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #5599eb, stop:1 #2d6db7); border-color: #80b7ff; }
+QPushButton:pressed { background: #194879; border-top: 3px solid #12375d; border-bottom: 1px solid #5597e2; padding-top: 12px; padding-bottom: 8px; }
+QPushButton:disabled { color: #748399; background: #263345; border: 1px solid #344256; }
+QCheckBox { spacing: 9px; color: #cbd7e7; padding: 4px; }
+QCheckBox::indicator { width: 17px; height: 17px; border-radius: 5px; background: #0c1420; border: 1px solid #52657e; }
+QCheckBox::indicator:checked { background: #347ed0; border: 1px solid #69adff; }
+QProgressBar { background: #0b1320; color: #eaf3ff; border: 1px solid #34465e; border-radius: 7px; text-align: center; min-height: 18px; font-weight: 700; }
+QProgressBar::chunk { background: qlineargradient(x1:0,y1:0,x2:1,y2:0, stop:0 #2878c8, stop:1 #55b4dc); border-radius: 6px; }
+QSplitter::handle { background: #26364a; width: 3px; }
+QStatusBar { background: #0b121c; color: #91a5bd; border-top: 1px solid #26364a; }
+QScrollBar:vertical { background: #101722; width: 12px; margin: 2px; }
+QScrollBar::handle:vertical { background: #3a4d65; border-radius: 5px; min-height: 25px; }
+QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }
+"""
+class ButtonFeedback(QObject):
+    """Subtle depth response when a button is pressed and released."""
+    def __init__(self, button):
+        super().__init__(button)
+        self.button = button
+        self.shadow = QGraphicsDropShadowEffect(button)
+        self.shadow.setColor(QColor(0, 0, 0, 105))
+        self.shadow.setBlurRadius(15)
+        self.shadow.setOffset(0, 4)
+        button.setGraphicsEffect(self.shadow)
+        button.installEventFilter(self)
+        self.animation = None
+
+    def _animate(self, blur, y):
+        if self.animation:
+            self.animation.stop()
+        anim = QPropertyAnimation(self.shadow, b"blurRadius", self)
+        anim.setDuration(110)
+        anim.setStartValue(self.shadow.blurRadius())
+        anim.setEndValue(blur)
+        anim.setEasingCurve(QEasingCurve.Type.OutCubic)
+        anim.start()
+        self.animation = anim
+        self.shadow.setOffset(0, y)
+
+    def eventFilter(self, obj, event):
+        if obj is self.button and self.button.isEnabled():
+            if event.type() == QEvent.Type.MouseButtonPress:
+                self._animate(7, 1)
+            elif event.type() in (QEvent.Type.MouseButtonRelease, QEvent.Type.Leave):
+                self._animate(15, 4)
+        return False
+
 
 class Worker(QObject):
     progress=Signal(int,int)
@@ -61,6 +120,7 @@ class MainWindow(QMainWindow):
         self.worker=None
         self._active_label=""
         self._build()
+        self._button_feedback = [ButtonFeedback(b) for b in self.findChildren(QPushButton)]
         self._filter_chips()
         self._log(f"База микросхем загружена: {len(self.chips)} записей.")
         self._log("Нативная версия. Подключите EZP2023+ с драйвером WinUSB.")
@@ -68,8 +128,8 @@ class MainWindow(QMainWindow):
     def _build(self):
         root=QWidget(); self.setCentralWidget(root); outer=QVBoxLayout(root)
         top=QHBoxLayout()
-        self.status=QLabel("Не подключён")
-        self.status.setStyleSheet("font-weight:600;color:#b45309")
+        self.status=QLabel("● Не подключён")
+        self.status.setStyleSheet("font-weight:700;color:#f0b45b;background:#332719;border:1px solid #75542b;border-radius:10px;padding:7px 12px")
         self.connect_btn=QPushButton("Подключить программатор")
         self.disconnect_btn=QPushButton("Отключить программатор");self.disconnect_btn.setEnabled(False)
         self.connect_btn.clicked.connect(self.connect_device)
@@ -157,8 +217,8 @@ class MainWindow(QMainWindow):
             self.transport=USBTransport.connect()
             self.programmer=Programmer(self.transport,clock=self.clock.currentIndex(),
                 read_chunk=65536 if self.fast_read.isChecked() else 0)
-            self.status.setText("Подключён")
-            self.status.setStyleSheet("font-weight:600;color:#15803d")
+            self.status.setText("● Подключён")
+            self.status.setStyleSheet("font-weight:700;color:#70e0a1;background:#173328;border:1px solid #286747;border-radius:10px;padding:7px 12px")
             self.connect_btn.setEnabled(False);self.disconnect_btn.setEnabled(True)
             self._log(f"USB: {self.transport.product or 'устройство подключено'}")
             self._set_operation_buttons(False)
@@ -170,7 +230,7 @@ class MainWindow(QMainWindow):
             try:self.transport.close()
             except Exception as e:self._log(f"Отключение: {e}")
         self.transport=None;self.programmer=None
-        self.status.setText("Не подключён");self.status.setStyleSheet("font-weight:600;color:#b45309")
+        self.status.setText("● Не подключён");self.status.setStyleSheet("font-weight:700;color:#f0b45b;background:#332719;border:1px solid #75542b;border-radius:10px;padding:7px 12px")
         self.connect_btn.setEnabled(True);self.disconnect_btn.setEnabled(False);self._set_operation_buttons(False);self._log("Программатор отключён.")
 
     def _set_operation_buttons(self,running):
@@ -326,6 +386,8 @@ def main():
     logging.info("Starting Qt application")
     app=QApplication(sys.argv)
     app.setStyle("Fusion")
+    app.setFont(QFont("Segoe UI", 10))
+    app.setStyleSheet(APP_STYLE)
     w=MainWindow();w.show()
     sys.exit(app.exec())
 
