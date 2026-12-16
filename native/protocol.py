@@ -7,6 +7,7 @@ import struct
 import threading
 import sys
 import time
+import logging
 
 VID, PID = 0x1FC8, 0x310B
 PACKET_SIZE = 64
@@ -158,8 +159,11 @@ class Programmer:
     def detect(self,c=None,cancel=None):
         if c is None:
             c=Chip(-1,"SPI_FLASH","Generic","SPI",0,0,256,0,0,0,0)
+        logging.info("Detect: sending command; revision=%s clock=%s chip=%s", self.t.rev, self.clock, c.model)
         r=self.command(detect_packet(self.t.rev,c,self.clock),True,cancel)
+        logging.info("Detect: received %d-byte reply", len(r))
         self._end()
+        logging.info("Detect: end-session sent")
         sig=int.from_bytes(r[60:64],"big")
         bus=r[0]; jedec=int.from_bytes(r[1:4],"big") if bus==1 else 0
         return {"bus":bus,"jedec":jedec,"signature":sig,"signature_ok":sig==DETECT_SIGNATURE,"raw":r}
