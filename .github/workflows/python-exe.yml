@@ -52,7 +52,9 @@ jobs:
           # the WinUSB INF/CAT templates and x64 installer only, so remove that guard.
           $embedderHeader = "libwdi-src/libwdi/embedder.h"
           $embedderContent = Get-Content $embedderHeader -Raw
-          $embedderContent = $embedderContent -replace "(?m)^#error at least one of WDK_DIR, LIBUSB0_DIR, LIBUSBK_DIR or USER_DIR must be defined - check your config\.h$", "// Legacy driver-family guard disabled: WinUSB inbox package only."
+          $legacyGuard = "#error at least one of WDK_DIR, LIBUSB0_DIR, LIBUSBK_DIR or USER_DIR must be defined - check your config.h"
+          if (!$embedderContent.Contains($legacyGuard)) { throw "Expected libwdi legacy guard was not found; refusing to build with unexpected source." }
+          $embedderContent = $embedderContent.Replace($legacyGuard, "// Legacy driver-family guard disabled: WinUSB inbox package only.")
           Set-Content -Path $embedderHeader -Value $embedderContent -NoNewline
           Set-Content -Path $config -Value $content -NoNewline
           # The upstream solution marks ARM64 as buildable even for the x64 configuration.
