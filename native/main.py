@@ -286,7 +286,8 @@ class MainWindow(QMainWindow):
         answer = QMessageBox.warning(
             self, "Установка драйвера WinUSB",
             "Подключите EZP2023+ к USB.\n\n"
-            "Откроется Zadig. В списке устройств выберите ТОЛЬКО EZP2023+ "
+            "Откроется Zadig. Если устройство не видно, включите Options → List All Devices. "
+            "Затем выберите ТОЛЬКО EZP2023+ "
             "с USB ID 1FC8:310B, затем выберите WinUSB и нажмите Install Driver "
             "или Replace Driver.\n\n"
             "ВНИМАНИЕ: замена драйвера может отключить работу заводской программы "
