@@ -219,18 +219,21 @@ class Programmer:
                      c.model, c.protocol, c.size, c.timing, self.t.rev)
         self._check(c,cancel)
         logging.info("Erase: presence check passed for %s", c.model)
+        if c.protocol==0:
+            # Match the independent EZP2019 implementation: reset the
+            # programmer before configuring the chip for an erase operation.
+            # The preceding Detect ends its own session, but the explicit
+            # reset + settling delay is also performed by the reference code.
+            logging.info("Erase: reset command before SPI setup")
+            self.command(end_packet(),False,cancel)
+            if cancel.wait(0.1):
+                raise InterruptedError("Operation cancelled")
+            logging.info("Erase: reset settling delay complete")
         def run():
             if c.protocol==0:
-                # W25Q64 and other SPI NOR parts require the Write Enable
-                # Latch before accepting Chip Erase. Use the programmer's
-                # raw-SPI passthrough, then issue the EZP high-level erase.
-                wren_reply = self.command(spi_packet(b"\x06"),True,cancel)
-                logging.info("Erase: SPI WREN (06h) reply=%s", wren_reply.hex())
-                # Read the flash status register directly after WREN. This
-                # confirms whether the chip accepted write-enable (WEL bit 1)
-                # before the EZP high-level erase command is issued.
-                sr_reply = self.command(spi_packet(b"\x05\xff"),True,cancel)
-                logging.info("Erase: SPI RDSR (05h) reply=%s", sr_reply.hex())
+                # The EZP firmware performs the SPI chip-erase sequence.
+                # Raw 06h/05h passthrough is not part of the confirmed EZP
+                # erase protocol; do not send speculative WREN/RDSR packets.
                 pkt=erase_packet(self.t.rev,ERASE_CHIP_ARG)
                 logging.info("Erase: SPI chip-erase packet=%s", bytes(pkt).hex())
                 self.command(pkt,False,cancel)
@@ -238,15 +241,21 @@ class Programmer:
                 for i in range(c.timing+1):
                     if cancel.wait(self.poll_interval): raise InterruptedError("Operation cancelled")
                     r=self.command(status_packet(),True,cancel)
+                    busy=bool(r[0]&1)
                     logging.info("Erase: status poll=%d reply[0:8]=%s status_byte0=0x%02X busy=%s",
-                                 i, r[:8].hex(), r[0], bool(r[0]&1))
-                    if not (r[0]&1):
-                        logging.info("Erase: device reported READY after %d polls; verifying entire chip is blank", i+1)
-                        first_programmed = [None]
+                                 i, r[:8].hex(), r[0], busy)
+                    # The independent implementation deliberately ignores a
+                    # READY result on the first poll. It may be a stale reply
+                    # left over from chip detection / setup rather than the
+                    # erase operation's completion status.
+                    if not busy and i == 0:
+                        logging.info("Erase: ignoring READY on first poll; requiring another status reply")
+                        continue
+                    if not busy:
+                        logging.info("Erase: READY confirmed after %d polls; verifying entire chip is blank", i+1)
                         def verify_erased(off, data):
                             for j, value in enumerate(data):
                                 if value != 0xFF:
-                                    first_programmed[0] = off + j
                                     raise RuntimeError(
                                         f"Стирание не подтверждено: по адресу 0x{off + j:06X} найдено 0x{value:02X}, ожидалось 0xFF"
                                     )
