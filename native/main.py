@@ -297,25 +297,42 @@ class MainWindow(QMainWindow):
         else:self.chip_info.setStyleSheet("")
 
     def _winusb_installed(self):
-        """Check the service bound to the EZP2023+ device in the Windows device registry."""
+        """Return True only when the EZP2023+ is present and its active PnP node uses WinUSB.
+
+        A stale Enum\\USB registry key is not proof that the driver is currently
+        installed: Windows keeps those keys after a device is unplugged or its
+        driver package is removed. Query the present PnP devices instead.
+        """
         if winreg is None:
             return False
-        root_path = r"SYSTEM\CurrentControlSet\Enum\USB\VID_1FC8&PID_310B"
+        # Get-PnpDevice -PresentOnly excludes stale, disconnected Enum registry
+        # instances. Check the service on the actual EZP2023+ device/interface.
+        script = r"""
+$ErrorActionPreference = 'SilentlyContinue'
+$devices = Get-PnpDevice -PresentOnly | Where-Object {
+    $_.InstanceId -like 'USB\VID_1FC8&PID_310B*'
+}
+foreach ($device in $devices) {
+    if ($device.Status -ne 'OK') { continue }
+    $service = Get-PnpDeviceProperty -InstanceId $device.InstanceId -KeyName 'DEVPKEY_Device_Service'
+    if ($service.Data -and ([string]$service.Data).Trim() -ieq 'WinUSB') {
+        exit 0
+    }
+}
+exit 1
+"""
         try:
-            with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, root_path) as root:
-                count = winreg.QueryInfoKey(root)[0]
-                for i in range(count):
-                    instance = winreg.EnumKey(root, i)
-                    try:
-                        with winreg.OpenKey(root, instance) as dev_key:
-                            service, _ = winreg.QueryValueEx(dev_key, "Service")
-                            if str(service).casefold() == "winusb":
-                                return True
-                    except OSError:
-                        continue
-        except OSError:
+            creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+            result = subprocess.run(
+                ["powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script],
+                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL, timeout=10, check=False,
+                creationflags=creationflags
+            )
+            return result.returncode == 0
+        except (OSError, subprocess.SubprocessError):
+            logging.exception("Could not verify the active EZP2023+ WinUSB PnP binding")
             return False
-        return False
 
     def refresh_driver_status(self):
         if winreg is None:
