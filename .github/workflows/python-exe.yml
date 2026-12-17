@@ -112,9 +112,8 @@ jobs:
           Copy-Item $helper "native/ezp-driver-installer.exe" -Force
       - name: Create application icon
         run: |
-          python -m pip install Pillow CairoSVG
-          python -c "import cairosvg; cairosvg.svg2png(url='native/EZP2023.svg', write_to='native/EZP2023.png', output_width=512, output_height=512)"
-          python -c "from PIL import Image; Image.open('native/EZP2023.png').convert('RGBA').save('native/EZP2023.ico', format='ICO', sizes=[(16,16),(24,24),(32,32),(48,48),(64,64),(128,128),(256,256)])"
+          python -m pip install Pillow
+          python -c "from PIL import Image, ImageDraw, ImageFont; im=Image.new('RGB',(512,512)); px=im.load(); [(px.__setitem__((x,y),(int(5+8*y/512),int(18+12*y/512),int(42+30*y/512)))) for y in range(512) for x in range(512)]; d=ImageDraw.Draw(im); d.rounded_rectangle((12,12,500,500),radius=96,outline=(0,132,255),width=9); blue=(0,205,255); paths=[[(12,130),(100,130),(145,175),(195,175)],[(500,130),(412,130),(367,175),(317,175)],[(12,380),(100,380),(145,335),(195,335)],[(500,380),(412,380),(367,335),(317,335)],[(130,12),(130,90),(175,135)],[(382,12),(382,90),(337,135)],[(130,500),(130,422),(175,377)],[(382,500),(382,422),(337,377)]]; [d.line(p,fill=blue,width=9,joint='curve') for p in paths]; d.rounded_rectangle((112,108,400,404),radius=34,outline=(0,112,255),width=11); font=ImageFont.truetype('arialbd.ttf',112); d.text((256,235),'EZP',font=font,fill='white',anchor='mm',stroke_width=2,stroke_fill=(0,100,255)); f2=ImageFont.truetype('arialbd.ttf',78); d.text((248,340),'2023',font=f2,fill='white',anchor='mm'); d.text((421,340),'+',font=ImageFont.truetype('arialbd.ttf',94),fill=blue,anchor='mm'); im.save('native/EZP2023.ico',format='ICO',sizes=[(16,16),(24,24),(32,32),(48,48),(64,64),(128,128),(256,256)])"
       - name: Build standalone application
         working-directory: native
         run: |
