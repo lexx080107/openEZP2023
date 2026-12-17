@@ -117,7 +117,7 @@ jobs:
       - name: Build standalone application
         working-directory: native
         run: |
-          python -m PyInstaller --noconfirm --clean --onefile --windowed --icon EZP2023.ico --name EZP2023-Native --add-data "EZP2023.ico;." --add-data "../ezp/chips.json;ezp" --add-binary "ezp-driver-installer.exe;." --collect-all usb --collect-all libusb_package --collect-all PySide6 main.py
+          python -m PyInstaller --noconfirm --clean --onefile --windowed --icon EZP2023.ico --name "EZP2023+LITE" --add-data "EZP2023.ico;." --add-data "../ezp/chips.json;ezp" --add-binary "ezp-driver-installer.exe;." --collect-all usb --collect-all libusb_package --collect-all PySide6 main.py
       - name: Build Windows installer
         shell: pwsh
         run: |
