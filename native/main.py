@@ -210,6 +210,9 @@ class MainWindow(QMainWindow):
 
         right=QWidget();rv=QVBoxLayout(right);rv.setContentsMargins(12,12,12,12);rv.setSpacing(11)
         ops=QGroupBox("Операции");grid=QGridLayout(ops)
+        grid.setContentsMargins(14, 18, 14, 14)
+        grid.setHorizontalSpacing(12)
+        grid.setVerticalSpacing(12)
         self.detect_btn=QPushButton("Определить микросхему");self.detect_btn.setObjectName("detectButton")
         self.read_btn=QPushButton("Считать");self.read_btn.setObjectName("readButton")
         self.erase_btn=QPushButton("Стереть");self.erase_btn.setObjectName("dangerButton")
