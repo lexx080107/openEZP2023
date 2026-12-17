@@ -210,6 +210,12 @@ class MainWindow(QMainWindow):
         self.driver_install_btn=QPushButton("Установить драйвер");self.driver_install_btn.setObjectName("driverButton")
         self.driver_install_btn.clicked.connect(self.install_driver)
         driver_layout.addWidget(self.driver_install_btn)
+        self.driver_progress=QProgressBar()
+        self.driver_progress.setRange(0,0)
+        self.driver_progress.setTextVisible(False)
+        self.driver_progress.setFixedHeight(8)
+        self.driver_progress.hide()
+        driver_layout.addWidget(self.driver_progress)
         lv.addWidget(driver_box)
         split.addWidget(left)
 
@@ -227,19 +233,27 @@ class MainWindow(QMainWindow):
         self.write_btn=QPushButton("Записать");self.write_btn.setObjectName("writeButton")
         self.verify_btn=QPushButton("Сверить");self.verify_btn.setObjectName("verifyButton")
         self.cancel_btn=QPushButton("Отменить операцию");self.cancel_btn.setObjectName("cancelButton");self.cancel_btn.setEnabled(False)
-        for i,b in enumerate((self.detect_btn,self.read_btn,self.erase_btn,self.blank_btn,self.write_btn,self.verify_btn,self.cancel_btn)):
-            grid.addWidget(b,i//3,i%3)
+        self.open_btn=QPushButton("Открыть файл BIN");self.open_btn.setObjectName("fileButton")
+        self.save_btn=QPushButton("Сохранить файл BIN");self.save_btn.setObjectName("successButton");self.save_btn.setEnabled(False)
+        self.open_btn.clicked.connect(self.open_bin);self.save_btn.clicked.connect(self.save_bin)
+        operation_buttons=(
+            (self.detect_btn,0,0),(self.read_btn,0,1),(self.erase_btn,0,2),
+            (self.blank_btn,1,0),(self.write_btn,1,1),(self.verify_btn,1,2),
+            (self.cancel_btn,2,0),(self.open_btn,2,1),(self.save_btn,2,2)
+        )
+        for button,row,column in operation_buttons:
+            grid.addWidget(button,row,column)
         rv.addWidget(ops)
         self.erase_before=QCheckBox("Стереть перед записью");self.erase_before.setChecked(True)
         self.verify_after=QCheckBox("Проверить после записи");self.verify_after.setChecked(True)
         opts=QHBoxLayout();opts.addWidget(self.erase_before);opts.addWidget(self.verify_after);opts.addStretch();rv.addLayout(opts)
         self.file_label=QLabel("Файл не выбран")
-        file_row=QHBoxLayout();self.open_btn=QPushButton("Открыть файл BIN");self.open_btn.setObjectName("fileButton");self.save_btn=QPushButton("Сохранить файл BIN");self.save_btn.setObjectName("successButton")
-        self.open_btn.clicked.connect(self.open_bin);self.save_btn.clicked.connect(self.save_bin)
-        file_row.addWidget(self.open_btn);file_row.addWidget(self.save_btn);file_row.addWidget(self.file_label);rv.addLayout(file_row)
+        self.file_label.setMaximumWidth(280)
+        self.file_label.setToolTip("Текущий BIN-файл или считанный дамп")
         self.progress=QProgressBar();self.progress.setRange(0,100);self.progress.setValue(0);rv.addWidget(self.progress)
         hex_title=QHBoxLayout()
         hex_title.addWidget(QLabel("Просмотр HEX / данные файла"))
+        hex_title.addWidget(self.file_label)
         hex_title.addStretch()
         self.hex_mode_btn=QPushButton("Показать HEX-таблицу");self.hex_mode_btn.setObjectName("mutedButton")
         self.hex_mode_btn.setEnabled(False)
@@ -423,98 +437,92 @@ exit 1
         if answer != QMessageBox.StandardButton.Yes:
             return
         try:
-            # Driver installation changes a system device binding and must run elevated.
-            # Start-Process -Verb RunAs triggers the Windows UAC consent prompt and waits
-            # for the elevated helper, propagating its exit code to this process.
-            def ps_quote(value):
-                return "'" + str(value).replace("'", "''") + "'"
+            # Launch the native helper directly with the Windows "runas" verb.
+            # SEE_MASK_NO_CONSOLE + SW_HIDE prevent a visible cmd/PowerShell window;
+            # Windows still displays its normal UAC consent prompt when required.
+            import ctypes
+            from ctypes import wintypes
 
-            stdout_path = _diag_dir / "driver-installer.stdout.log"
-            stderr_path = _diag_dir / "driver-installer.stderr.log"
-            for log_path in (stdout_path, stderr_path):
-                try:
-                    log_path.unlink()
-                except FileNotFoundError:
-                    pass
-            # The UAC-elevated PowerShell process launches the helper and redirects
-            # its output. Redirection must be done by the elevated child: PowerShell
-            # does not allow -Verb RunAs together with -RedirectStandardOutput/Error.
-            elevated_script_path = _diag_dir / "run-driver-installer-elevated.ps1"
-            elevated_script = (
-                "$ErrorActionPreference = 'Stop'\r\n"
-                "try {\r\n"
-                "  $p = Start-Process -FilePath " + ps_quote(installer) +
-                " -Wait -PassThru -RedirectStandardOutput " + ps_quote(stdout_path) +
-                " -RedirectStandardError " + ps_quote(stderr_path) + "\r\n"
-                "  exit $p.ExitCode\r\n"
-                "} catch {\r\n"
-                "  [Console]::Error.WriteLine($_.ToString())\r\n"
-                "  exit 90\r\n"
-                "}\r\n"
-            )
-            elevated_script_path.write_text(elevated_script, encoding="utf-8-sig")
-            ps_script = (
-                "$ErrorActionPreference = 'Stop'; "
-                "$scriptPath = " + ps_quote(elevated_script_path) + "; "
-                r'''$argsLine = '-NoProfile -ExecutionPolicy Bypass -File "' + $scriptPath + '"'; '''
-                "$p = Start-Process -FilePath 'powershell.exe' "
-                "-ArgumentList $argsLine -Verb RunAs -Wait -PassThru; "
-                "exit $p.ExitCode"
-            )
-            import base64
-            encoded_script = base64.b64encode(ps_script.encode("utf-16le")).decode("ascii")
-            creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-            self._driver_process = subprocess.Popen(
-                ["powershell.exe", "-NoProfile", "-NonInteractive",
-                 "-ExecutionPolicy", "Bypass", "-EncodedCommand", encoded_script],
-                stdin=subprocess.DEVNULL,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.STDOUT,
-                text=True,
-                encoding="utf-8",
-                errors="replace",
-                creationflags=creationflags
-            )
-            self._driver_stdout_path = stdout_path
-            self._driver_stderr_path = stderr_path
+            class ShellExecuteInfo(ctypes.Structure):
+                _fields_ = [
+                    ("cbSize", wintypes.DWORD),
+                    ("fMask", wintypes.ULONG),
+                    ("hwnd", wintypes.HWND),
+                    ("lpVerb", wintypes.LPCWSTR),
+                    ("lpFile", wintypes.LPCWSTR),
+                    ("lpParameters", wintypes.LPCWSTR),
+                    ("lpDirectory", wintypes.LPCWSTR),
+                    ("nShow", ctypes.c_int),
+                    ("hInstApp", wintypes.HINSTANCE),
+                    ("lpIDList", ctypes.c_void_p),
+                    ("lpClass", wintypes.LPCWSTR),
+                    ("hkeyClass", ctypes.c_void_p),
+                    ("dwHotKey", wintypes.DWORD),
+                    ("hIconOrMonitor", ctypes.c_void_p),
+                    ("hProcess", wintypes.HANDLE),
+                ]
+
+            shell32 = ctypes.WinDLL("shell32", use_last_error=True)
+            shell_execute = shell32.ShellExecuteExW
+            shell_execute.argtypes = [ctypes.POINTER(ShellExecuteInfo)]
+            shell_execute.restype = wintypes.BOOL
+            info = ShellExecuteInfo()
+            info.cbSize = ctypes.sizeof(info)
+            info.fMask = 0x00000040 | 0x00008000 | 0x00000400
+            info.hwnd = int(self.winId())
+            info.lpVerb = "runas"
+            info.lpFile = str(installer)
+            info.lpDirectory = str(installer.parent)
+            info.nShow = 0  # SW_HIDE
+            if not shell_execute(ctypes.byref(info)):
+                error_code = ctypes.get_last_error()
+                raise ctypes.WinError(error_code)
+
+            self._driver_process = info.hProcess
             self.driver_install_btn.setEnabled(False)
+            self.driver_progress.show()
             self.driver_status.setText("● Устанавливается WinUSB…")
             self.driver_status.setStyleSheet("font-weight:700;color:#8dbbff;background:#172b43;border:1px solid #345b83;border-radius:10px;padding:7px 10px")
             self._driver_poll_timer.start()
             self._log("Запущена автоматическая установка WinUSB для EZP2023+ (1FC8:310B).")
         except Exception as e:
             self._driver_process = None
+            self._driver_poll_timer.stop()
+            self.driver_progress.hide()
             self.driver_install_btn.setEnabled(True)
             QMessageBox.critical(self, "Не удалось запустить установщик", str(e))
             self._log(f"Ошибка запуска установщика драйвера: {e}")
 
     def _poll_driver_installer(self):
-        if self._driver_process is not None and self._driver_process.poll() is None:
+        if self._driver_process is None:
             return
-        return_code = self._driver_process.returncode if self._driver_process is not None else -1
-        launcher_output = ""
-        if self._driver_process is not None:
-            try:
-                launcher_output = self._driver_process.communicate(timeout=1)[0] or ""
-            except Exception:
-                logging.exception("Could not collect elevated installer launcher output")
-        for line in launcher_output.splitlines()[-12:]:
-            logging.info("Driver launcher: %s", line)
-            self._log("Установщик: " + line)
-        for label, log_path in (
-            ("stdout", getattr(self, "_driver_stdout_path", None)),
-            ("stderr", getattr(self, "_driver_stderr_path", None)),
-        ):
-            if log_path and Path(log_path).is_file():
-                try:
-                    output = Path(log_path).read_text(encoding="utf-8", errors="replace")
-                    for line in output.splitlines()[-12:]:
-                        logging.info("Driver %s: %s", label, line)
-                        self._log("WinUSB: " + line)
-                except OSError:
-                    logging.exception("Could not read driver installer %s log", label)
+        import ctypes
+        from ctypes import wintypes
+
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel32.WaitForSingleObject.argtypes = [wintypes.HANDLE, wintypes.DWORD]
+        kernel32.WaitForSingleObject.restype = wintypes.DWORD
+        kernel32.GetExitCodeProcess.argtypes = [wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD)]
+        kernel32.GetExitCodeProcess.restype = wintypes.BOOL
+        kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+        kernel32.CloseHandle.restype = wintypes.BOOL
+
+        wait_result = kernel32.WaitForSingleObject(self._driver_process, 0)
+        if wait_result == 0x00000102:  # WAIT_TIMEOUT
+            return
+        return_code = -1
+        if wait_result == 0:
+            exit_code = wintypes.DWORD()
+            if kernel32.GetExitCodeProcess(self._driver_process, ctypes.byref(exit_code)):
+                return_code = int(exit_code.value)
+            else:
+                logging.error("GetExitCodeProcess failed: %s", ctypes.get_last_error())
+        else:
+            logging.error("WaitForSingleObject failed: %s", ctypes.get_last_error())
+        kernel32.CloseHandle(self._driver_process)
         self._driver_process = None
         self._driver_poll_timer.stop()
+        self.driver_progress.hide()
         self.driver_install_btn.setEnabled(True)
         if self.refresh_driver_status():
             self._log("Драйвер WinUSB успешно установлен для EZP2023+.")
@@ -554,7 +562,7 @@ exit 1
         self.connect_btn.setEnabled(True);self.disconnect_btn.setEnabled(False);self._set_operation_buttons(False);self._log("Программатор отключён.")
 
     def _set_operation_buttons(self,running):
-        for b in (self.detect_btn,self.read_btn,self.erase_btn,self.blank_btn,self.write_btn,self.verify_btn,self.open_btn,self.chip_list,self.search):
+        for b in (self.detect_btn,self.read_btn,self.erase_btn,self.blank_btn,self.write_btn,self.verify_btn,self.open_btn,self.save_btn,self.chip_list,self.search):
             b.setEnabled(not running and (self.programmer is not None if b in (self.detect_btn,self.read_btn,self.erase_btn,self.blank_btn,self.write_btn,self.verify_btn) else True))
         self.cancel_btn.setEnabled(running)
         self.connect_btn.setEnabled(not running and self.transport is None)
@@ -599,7 +607,7 @@ exit 1
         self.progress.setValue(100)
         if label=="Read":
             self.file_data=result;self.file_name=f"{self.selected.model}.bin"
-            self._show_file();self._log(f"Read завершён: {len(result):,} байт.")
+            self._show_file();self.save_btn.setEnabled(True);self._log(f"Read завершён: {len(result):,} байт.")
             self.save_bin()
         elif label=="Detect":
             bus={0:"Нет ответа",1:"SPI",2:"I²C",3:"Microwire"}.get(result["bus"],f"Bus {result['bus']}")
@@ -673,6 +681,7 @@ exit 1
         path,_=QFileDialog.getOpenFileName(self,"Открыть BIN","","Binary files (*.bin *.rom *.hex);;All files (*)")
         if not path:return
         self.file_data=Path(path).read_bytes();self.file_name=Path(path).name;self._show_file()
+        self.save_btn.setEnabled(True)
         self._log(f"Файл загружен: {self.file_name}, {len(self.file_data):,} байт.")
         if self.selected and len(self.file_data)>self.selected.size:self._log("ВНИМАНИЕ: файл больше выбранной микросхемы.")
         elif self.selected and len(self.file_data)<self.selected.size:self._log("Примечание: файл меньше полного объёма микросхемы.")
@@ -685,6 +694,8 @@ exit 1
 
     def _show_file(self):
         if self.file_data is None:
+            self.file_label.setText("Файл не выбран")
+            self.save_btn.setEnabled(False)
             self.hex_view.clear()
             self.hex_table.setRowCount(0)
             self.hex_page_label.setText("Нет данных")
@@ -693,6 +704,9 @@ exit 1
             self.hex_edit_btn.setEnabled(False)
             self.hex_mode_btn.setEnabled(False)
             return
+        self.file_label.setText(f"{self.file_name} · {len(self.file_data):,} байт")
+        self.file_label.setToolTip(f"{self.file_name} · {len(self.file_data):,} байт")
+        self.save_btn.setEnabled(True)
         total=len(self.file_data)
         self.hex_offset=max(0,min(self.hex_offset, max(0,total-1)))
         self.hex_offset=(self.hex_offset//self.hex_page_size)*self.hex_page_size
