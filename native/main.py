@@ -419,7 +419,7 @@ exit 1
             ps_script = (
                 "$ErrorActionPreference = 'Stop'; "
                 "$scriptPath = " + ps_quote(elevated_script_path) + "; "
-                "$argsLine = '-NoProfile -ExecutionPolicy Bypass -File " + '"' + "' + $scriptPath + '"' + "'; "
+                "$argsLine = '-NoProfile -ExecutionPolicy Bypass -File \\"' + $scriptPath + '\\"'; "
                 "$p = Start-Process -FilePath 'powershell.exe' "
                 "-ArgumentList $argsLine -Verb RunAs -Wait -PassThru; "
                 "exit $p.ExitCode"
