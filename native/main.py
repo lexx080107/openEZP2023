@@ -418,8 +418,8 @@ exit 1
             elevated_script_path.write_text(elevated_script, encoding="utf-8-sig")
             ps_script = (
                 "$ErrorActionPreference = 'Stop'; "
-                "$argsLine = '-NoProfile -ExecutionPolicy Bypass -File " +
-                ps_quote(elevated_script_path) + "'; "
+                "$scriptPath = " + ps_quote(elevated_script_path) + "; "
+                "$argsLine = '-NoProfile -ExecutionPolicy Bypass -File " + '"' + "' + $scriptPath + '"' + "'; "
                 "$p = Start-Process -FilePath 'powershell.exe' "
                 "-ArgumentList $argsLine -Verb RunAs -Wait -PassThru; "
                 "exit $p.ExitCode"
