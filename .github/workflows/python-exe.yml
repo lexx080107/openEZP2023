@@ -64,6 +64,41 @@ jobs:
           $arm64Build = '(?m)^\s*\{6AC16F78-F266-4AE0-BD63-550A55F54C15\}\.Release\|x64\.Build\.0 = Release\|ARM64\r?\n'
           $sln = [regex]::Replace($sln, $arm64Build, '')
           Set-Content -Path $solution -Value $sln -NoNewline
+          # libwdi_static has an unconditional ProjectReference to installer_arm64.
+          # MSBuild evaluates that reference even when ARM64 is not in the solution Build.0 map.
+          # Remove only this unused reference for our x64-only helper build.
+          $staticProject = "libwdi-src/libwdi/.msvc/libwdi_static.vcxproj"
+          [xml]$staticXml = Get-Content $staticProject -Raw
+          $arm64Refs = @($staticXml.SelectNodes("//*[local-name()='ProjectReference']") | Where-Object {
+            $_.GetAttribute("Include") -match 'installer_arm64\.vcxproj
+          $helper = "libwdi-src/x64/Release/examples/wdi-simple.exe"
+          if (!(Test-Path $helper)) {
+            $helper = "libwdi-src/x64/Release/wdi-simple.exe"
+          }
+          if (!(Test-Path $helper)) { throw "Minimal libwdi installer was not produced. Checked x64/Release/examples and x64/Release." }
+          Copy-Item $helper "native/ezp-driver-installer.exe" -Force
+      - name: Build standalone application
+        working-directory: native
+        run: |
+          python -m PyInstaller --noconfirm --clean --windowed --name EZP2023-Native --add-data "../ezp/chips.json;ezp" --add-binary "ezp-driver-installer.exe;." --collect-all usb --collect-all libusb_package --collect-all PySide6 main.py
+      - name: Package application
+        shell: pwsh
+        run: |
+          Compress-Archive -Path "native/dist/EZP2023-Native" -DestinationPath "EZP2023-Native-Windows-x64.zip" -Force
+      - name: Upload Windows build
+        uses: actions/upload-artifact@v4
+        with:
+          name: EZP2023-Native-Windows-x64
+          path: EZP2023-Native-Windows-x64.zip
+          if-no-files-found: error
+          retention-days: 30
+
+          })
+          if ($arm64Refs.Count -ne 1) {
+            throw "Expected exactly one installer_arm64 ProjectReference in libwdi_static.vcxproj; found $($arm64Refs.Count)."
+          }
+          foreach ($ref in $arm64Refs) { [void]$ref.ParentNode.RemoveChild($ref) }
+          $staticXml.Save((Resolve-Path $staticProject))
           msbuild $solution /m /p:Configuration=Release /p:Platform=x64 /p:WindowsTargetPlatformVersion=10.0
           $helper = "libwdi-src/x64/Release/examples/wdi-simple.exe"
           if (!(Test-Path $helper)) {
