@@ -1,7 +1,7 @@
-#define MyAppName "EZP2023+"
+#define MyAppName "EZP2023+ LITE"
 #define MyAppVersion "1.0.0"
-#define MyAppPublisher "EZP2023+"
-#define MyAppExeName "EZP2023-Native.exe"
+#define MyAppPublisher "EZP2023+ LITE"
+#define MyAppExeName "EZP2023+LITE.exe"
 
 [Setup]
 AppId={{A7A2C0E8-8A4F-4F48-A9F8-7A2023A1D8B1}
@@ -16,7 +16,7 @@ ArchitecturesInstallIn64BitMode=x64
 OutputDir=..
 OutputBaseFilename=EZP2023-Setup
 SetupIconFile=..\native\EZP2023.ico
-UninstallDisplayIcon={app}\EZP2023-Native.exe
+UninstallDisplayIcon={app}\EZP2023+LITE.exe
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
