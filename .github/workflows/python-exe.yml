@@ -68,7 +68,7 @@ jobs:
             if (!(Test-Path $file)) { throw "Required WinUSB redistributable is missing after extraction: $file" }
           }
           $wdkDirForC = $wdkDir -replace '\\', '/'
-          $content = $content -replace '(?m)^#define WDK_DIR.*
+          $content = $content -replace "(?m)^#define WDK_DIR.*$", ('#define WDK_DIR "' + $wdkDirForC + '"')
           $content = $content -replace "(?m)^#define LIBUSB0_DIR.*$", "// LIBUSB0_DIR disabled: EZP2023 uses WinUSB only"
           $content = $content -replace "(?m)^#define LIBUSBK_DIR.*$", "// LIBUSBK_DIR disabled: EZP2023 uses WinUSB only"
           $content = $content -replace "(?m)^#define OPT_ARM\s*$", "// OPT_ARM disabled: build x64 installer only"
