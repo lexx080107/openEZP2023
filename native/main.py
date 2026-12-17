@@ -802,7 +802,7 @@ exit 1
             chunk=data[rel:rel+16]
             hx=" ".join(f"{b:02X}" for b in chunk)
             lines.append(f"{rel:08X}  {hx:<47}  {'.'*len(chunk)}")
-        self.hex_view.setPlainText("\\n".join(lines))
+        self.hex_view.setPlainText("\n".join(lines))
         self._render_hex_table(data)
         self.hex_offset_edit.setText("00000000")
         self.hex_page_label.setText(f"00000000–{max(0,len(data)-1):08X} / {self.selected.size:08X}")
