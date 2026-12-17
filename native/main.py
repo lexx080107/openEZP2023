@@ -149,6 +149,7 @@ class MainWindow(QMainWindow):
         self.programmer=None
         self.selected=None
         self.file_data=None
+        self._showing_erased_flash=False
         self.file_name=""
         self.hex_offset=0
         self.hex_page_size=4096
@@ -750,6 +751,7 @@ exit 1
         Path(path).write_bytes(self.file_data);self._log(f"Сохранено: {path} ({len(self.file_data):,} байт).")
 
     def _show_file(self):
+        self._showing_erased_flash=False
         if self.file_data is None:
             self.file_label.setText("Файл не выбран")
             self.save_btn.setEnabled(False)
@@ -792,6 +794,7 @@ exit 1
         """Show the verified erased SPI contents without destroying the loaded BIN buffer."""
         if not self.selected or self.selected.protocol!=0:
             return
+        self._showing_erased_flash=True
         self.hex_offset=0
         data=bytes([0xFF])*min(self.hex_page_size,self.selected.size)
         lines=[]
@@ -804,7 +807,7 @@ exit 1
         self.hex_offset_edit.setText("00000000")
         self.hex_page_label.setText(f"00000000–{max(0,len(data)-1):08X} / {self.selected.size:08X}")
         self.hex_prev_btn.setEnabled(False)
-        self.hex_next_btn.setEnabled(self.selected.size>len(data))
+        self.hex_next_btn.setEnabled(False)
         self.hex_edit_btn.setEnabled(False)
         self.hex_mode_btn.setEnabled(True)
         self.hex_mode_btn.setText("HEX-таблица")
@@ -850,7 +853,7 @@ exit 1
             self.hex_table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
 
     def _toggle_hex_view(self):
-        if self._hex_editing or self.file_data is None:
+        if self._hex_editing or (self.file_data is None and not self._showing_erased_flash):
             return
         show_table=self.hex_stack.currentIndex()==0
         self.hex_stack.setCurrentIndex(1 if show_table else 0)
