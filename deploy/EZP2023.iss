@@ -16,7 +16,7 @@ ArchitecturesInstallIn64BitMode=x64
 OutputDir=..
 OutputBaseFilename=EZP2023-Setup
 SetupIconFile=..\native\EZP2023.ico
-UninstallDisplayIcon={app}\EZP2023.ico
+UninstallDisplayIcon={app}\EZP2023-Native.exe
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
@@ -26,11 +26,10 @@ Uninstallable=yes
 Name: "russian"; MessagesFile: "compiler:Languages\Russian.isl"
 
 [Files]
-Source: "..\native\dist\EZP2023-Native\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
-Source: "..\native\EZP2023.ico"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\native\dist\EZP2023-Native.exe"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
-Name: "{autodesktop}\EZP2023+"; Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"; IconFilename: "{app}\EZP2023.ico"
+Name: "{autodesktop}\EZP2023+"; Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"; IconFilename: "{app}\EZP2023-Native.exe"
 Name: "{group}\EZP2023+"; Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"; IconFilename: "{app}\EZP2023.ico"
 Name: "{group}\Удалить EZP2023+"; Filename: "{uninstallexe}"
 
