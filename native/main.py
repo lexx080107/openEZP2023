@@ -217,6 +217,13 @@ class MainWindow(QMainWindow):
         self.driver_progress.hide()
         driver_layout.addWidget(self.driver_progress)
         lv.addWidget(driver_box)
+        operation_progress_box=QGroupBox("Выполнение операции")
+        operation_progress_layout=QVBoxLayout(operation_progress_box)
+        self.progress=QProgressBar()
+        self.progress.setRange(0,100)
+        self.progress.setValue(0)
+        operation_progress_layout.addWidget(self.progress)
+        lv.addWidget(operation_progress_box)
         split.addWidget(left)
 
         right=QWidget();rv=QVBoxLayout(right);rv.setContentsMargins(12,12,12,12);rv.setSpacing(11)
@@ -250,7 +257,6 @@ class MainWindow(QMainWindow):
         self.file_label=QLabel("Файл не выбран")
         self.file_label.setMaximumWidth(280)
         self.file_label.setToolTip("Текущий BIN-файл или считанный дамп")
-        self.progress=QProgressBar();self.progress.setRange(0,100);self.progress.setValue(0);rv.addWidget(self.progress)
         hex_title=QHBoxLayout()
         hex_title.addWidget(QLabel("Просмотр HEX / данные файла"))
         hex_title.addWidget(self.file_label)
@@ -562,8 +568,9 @@ exit 1
         self.connect_btn.setEnabled(True);self.disconnect_btn.setEnabled(False);self._set_operation_buttons(False);self._log("Программатор отключён.")
 
     def _set_operation_buttons(self,running):
-        for b in (self.detect_btn,self.read_btn,self.erase_btn,self.blank_btn,self.write_btn,self.verify_btn,self.open_btn,self.save_btn,self.chip_list,self.search):
+        for b in (self.detect_btn,self.read_btn,self.erase_btn,self.blank_btn,self.write_btn,self.verify_btn,self.open_btn,self.chip_list,self.search):
             b.setEnabled(not running and (self.programmer is not None if b in (self.detect_btn,self.read_btn,self.erase_btn,self.blank_btn,self.write_btn,self.verify_btn) else True))
+        self.save_btn.setEnabled(not running and self.file_data is not None)
         self.cancel_btn.setEnabled(running)
         self.connect_btn.setEnabled(not running and self.transport is None)
         self.disconnect_btn.setEnabled(not running and self.transport is not None)
