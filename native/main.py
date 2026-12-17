@@ -140,7 +140,7 @@ class Worker(QObject):
 class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle("EZP2023+ Native")
+        self.setWindowTitle("EZP2023+ LITE by vovkazmey @2026")
         self.resize(1240,820)
         self.setMinimumSize(1040,700)
         self.chips=load_chips()
