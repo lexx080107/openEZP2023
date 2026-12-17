@@ -381,14 +381,40 @@ exit 1
         if answer != QMessageBox.StandardButton.Yes:
             return
         try:
+            # Driver installation changes a system device binding and must run elevated.
+            # Start-Process -Verb RunAs triggers the Windows UAC consent prompt and waits
+            # for the elevated helper, propagating its exit code to this process.
+            def ps_quote(value):
+                return "'" + str(value).replace("'", "''") + "'"
+
+            stdout_path = _diag_dir / "driver-installer.stdout.log"
+            stderr_path = _diag_dir / "driver-installer.stderr.log"
+            for log_path in (stdout_path, stderr_path):
+                try:
+                    log_path.unlink()
+                except FileNotFoundError:
+                    pass
+            ps_script = (
+                "$ErrorActionPreference = 'Stop'; "
+                "$p = Start-Process -FilePath " + ps_quote(installer) +
+                " -Verb RunAs -Wait -PassThru "
+                "-RedirectStandardOutput " + ps_quote(stdout_path) +
+                " -RedirectStandardError " + ps_quote(stderr_path) + "; "
+                "exit $p.ExitCode"
+            )
+            import base64
+            encoded_script = base64.b64encode(ps_script.encode("utf-16le")).decode("ascii")
             creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
             self._driver_process = subprocess.Popen(
-                [str(installer)],
+                ["powershell.exe", "-NoProfile", "-NonInteractive",
+                 "-ExecutionPolicy", "Bypass", "-EncodedCommand", encoded_script],
                 stdin=subprocess.DEVNULL,
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
                 creationflags=creationflags
             )
+            self._driver_stdout_path = stdout_path
+            self._driver_stderr_path = stderr_path
             self.driver_install_btn.setEnabled(False)
             self.driver_status.setText("● Устанавливается WinUSB…")
             self.driver_status.setStyleSheet("font-weight:700;color:#8dbbff;background:#172b43;border:1px solid #345b83;border-radius:10px;padding:7px 10px")
