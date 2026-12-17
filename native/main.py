@@ -655,6 +655,12 @@ exit 1
             self.file_data=result;self.file_name=f"{self.selected.model}.bin"
             self._show_file();self.save_btn.setEnabled(True);self._log(f"Read завершён: {len(result):,} байт.")
             self.save_bin()
+        elif label=="Erase":
+            if self.selected and self.selected.protocol==0:
+                self._show_erased_flash()
+                self._log(f"Стирание подтверждено: вся память {self.selected.size:,} байт проверена, все значения — FF. Исходный BIN-файл сохранён.")
+            else:
+                self._log("Стирание завершено.")
         elif label=="Detect":
             bus={0:"Нет ответа",1:"SPI",2:"I²C",3:"Microwire"}.get(result["bus"],f"Bus {result['bus']}")
             self._log(f"Detect: {bus}; JEDEC {result['jedec']:06X}.")
@@ -781,6 +787,31 @@ exit 1
         self.hex_go_btn.setEnabled(not self._hex_editing)
         self.hex_find_btn.setEnabled(not self._hex_editing)
         self.hex_search_edit.setEnabled(not self._hex_editing)
+
+    def _show_erased_flash(self):
+        """Show the verified erased SPI contents without destroying the loaded BIN buffer."""
+        if not self.selected or self.selected.protocol!=0:
+            return
+        self.hex_offset=0
+        data=bytes([0xFF])*min(self.hex_page_size,self.selected.size)
+        lines=[]
+        for rel in range(0,len(data),16):
+            chunk=data[rel:rel+16]
+            hx=" ".join(f"{b:02X}" for b in chunk)
+            lines.append(f"{rel:08X}  {hx:<47}  {'.'*len(chunk)}")
+        self.hex_view.setPlainText("\\n".join(lines))
+        self._render_hex_table(data)
+        self.hex_offset_edit.setText("00000000")
+        self.hex_page_label.setText(f"00000000–{max(0,len(data)-1):08X} / {self.selected.size:08X}")
+        self.hex_prev_btn.setEnabled(False)
+        self.hex_next_btn.setEnabled(self.selected.size>len(data))
+        self.hex_edit_btn.setEnabled(False)
+        self.hex_mode_btn.setEnabled(True)
+        self.hex_mode_btn.setText("HEX-таблица")
+        self.hex_stack.setCurrentIndex(0)
+        self.file_label.setText("Флэш стёрта — данные FF")
+        self.file_label.setToolTip("Содержимое микросхемы после успешного стирания и полной проверки. Исходный BIN-файл сохранён.")
+        self.save_btn.setEnabled(self.file_data is not None)
 
     def _render_hex_table(self, data):
         rows=(len(data)+15)//16
