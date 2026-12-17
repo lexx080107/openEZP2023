@@ -186,6 +186,14 @@ class MainWindow(QMainWindow):
         self.clock=QComboBox();self.clock.addItems(CLOCKS);lv.addWidget(QLabel("Частота SPI"));lv.addWidget(self.clock)
         lv.addStretch()
 
+        operation_progress_box=QGroupBox("Выполнение операции")
+        operation_progress_layout=QVBoxLayout(operation_progress_box)
+        self.progress=QProgressBar()
+        self.progress.setRange(0,100)
+        self.progress.setValue(0)
+        operation_progress_layout.addWidget(self.progress)
+        lv.addWidget(operation_progress_box)
+
         programmer_box=QGroupBox("Программатор")
         programmer_layout=QVBoxLayout(programmer_box)
         self.status=QLabel("● Не подключён")
@@ -199,13 +207,6 @@ class MainWindow(QMainWindow):
         programmer_buttons.addWidget(self.connect_btn);programmer_buttons.addWidget(self.disconnect_btn)
         programmer_layout.addLayout(programmer_buttons)
         lv.addWidget(programmer_box)
-        operation_progress_box=QGroupBox("Выполнение операции")
-        operation_progress_layout=QVBoxLayout(operation_progress_box)
-        self.progress=QProgressBar()
-        self.progress.setRange(0,100)
-        self.progress.setValue(0)
-        operation_progress_layout.addWidget(self.progress)
-        lv.addWidget(operation_progress_box)
 
         driver_box=QGroupBox("Драйвер")
         driver_layout=QVBoxLayout(driver_box)
