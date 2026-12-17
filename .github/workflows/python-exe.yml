@@ -117,7 +117,7 @@ jobs:
       - name: Build standalone application
         working-directory: native
         run: |
-          python -m PyInstaller --noconfirm --clean --windowed --icon EZP2023.ico --name EZP2023-Native --add-data "EZP2023.ico;." --add-data "../ezp/chips.json;ezp" --add-binary "ezp-driver-installer.exe;." --collect-all usb --collect-all libusb_package --collect-all PySide6 main.py
+          python -m PyInstaller --noconfirm --clean --onefile --windowed --icon EZP2023.ico --name EZP2023-Native --add-data "EZP2023.ico;." --add-data "../ezp/chips.json;ezp" --add-binary "ezp-driver-installer.exe;." --collect-all usb --collect-all libusb_package --collect-all PySide6 main.py
       - name: Build Windows installer
         shell: pwsh
         run: |
@@ -126,16 +126,10 @@ jobs:
           if (!(Test-Path $iscc)) { throw "Inno Setup compiler not found: $iscc" }
           & $iscc "deploy/EZP2023.iss"
           if (!(Test-Path "EZP2023-Setup.exe")) { throw "Installer was not produced." }
-      - name: Package application
-        shell: pwsh
-        run: |
-          Compress-Archive -Path "native/dist/EZP2023-Native" -DestinationPath "EZP2023-Native-Windows-x64.zip" -Force
       - name: Upload Windows build
         uses: actions/upload-artifact@v4
         with:
           name: EZP2023-Native-Windows-x64
-          path: |
-            EZP2023-Native-Windows-x64.zip
-            EZP2023-Setup.exe
+          path: EZP2023-Setup.exe
           if-no-files-found: error
           retention-days: 30
