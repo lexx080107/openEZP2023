@@ -5,6 +5,8 @@ on:
     branches: [python-port]
     paths:
       - "native/**"
+      - "deploy/**"
+      - "openZEP2023.png"
       - "ezp/chips.json"
       - ".github/workflows/python-exe.yml"
   workflow_dispatch:
@@ -108,10 +110,22 @@ jobs:
           }
           if (!(Test-Path $helper)) { throw "Minimal libwdi installer was not produced. Checked x64/Release/examples and x64/Release." }
           Copy-Item $helper "native/ezp-driver-installer.exe" -Force
+      - name: Create application icon
+        run: |
+          python -m pip install Pillow
+          python -c "from PIL import Image; Image.open('openZEP2023.png').convert('RGBA').save('native/EZP2023.ico', sizes=[(16,16),(24,24),(32,32),(48,48),(64,64),(128,128),(256,256)])"
       - name: Build standalone application
         working-directory: native
         run: |
-          python -m PyInstaller --noconfirm --clean --windowed --name EZP2023-Native --add-data "../ezp/chips.json;ezp" --add-binary "ezp-driver-installer.exe;." --collect-all usb --collect-all libusb_package --collect-all PySide6 main.py
+          python -m PyInstaller --noconfirm --clean --windowed --icon EZP2023.ico --name EZP2023-Native --add-data "../ezp/chips.json;ezp" --add-binary "ezp-driver-installer.exe;." --collect-all usb --collect-all libusb_package --collect-all PySide6 main.py
+      - name: Build Windows installer
+        shell: pwsh
+        run: |
+          choco install innosetup --yes --no-progress
+          $iscc = Join-Path ${env:ProgramFiles(x86)} "Inno Setup 6/ISCC.exe"
+          if (!(Test-Path $iscc)) { throw "Inno Setup compiler not found: $iscc" }
+          & $iscc "deploy/EZP2023.iss"
+          if (!(Test-Path "EZP2023-Setup.exe")) { throw "Installer was not produced." }
       - name: Package application
         shell: pwsh
         run: |
@@ -120,6 +134,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: EZP2023-Native-Windows-x64
-          path: EZP2023-Native-Windows-x64.zip
+          path: |
+            EZP2023-Native-Windows-x64.zip
+            EZP2023-Setup.exe
           if-no-files-found: error
           retention-days: 30
