@@ -242,6 +242,7 @@ class MainWindow(QMainWindow):
         hex_title.addWidget(QLabel("Просмотр HEX / данные файла"))
         hex_title.addStretch()
         self.hex_mode_btn=QPushButton("Показать HEX-таблицу");self.hex_mode_btn.setObjectName("mutedButton")
+        self.hex_mode_btn.setEnabled(False)
         self.hex_edit_btn=QPushButton("Править");self.hex_edit_btn.setObjectName("writeButton")
         self.hex_edit_btn.setEnabled(False)
         self.hex_cancel_btn=QPushButton("Отмена");self.hex_cancel_btn.setObjectName("cancelButton")
@@ -779,6 +780,9 @@ exit 1
             self.hex_next_btn.setEnabled(False)
             self.hex_find_btn.setEnabled(False)
             self.hex_search_edit.setEnabled(False)
+            self._set_operation_buttons(True)
+            self.cancel_btn.setEnabled(False)
+            self.save_btn.setEnabled(False)
             self.statusBar().showMessage("Редактирование HEX: измените нужные байты и нажмите «Сохранить».",8000)
         else:
             self._apply_hex_edits()
@@ -814,6 +818,8 @@ exit 1
         self.hex_edit_btn.style().polish(self.hex_edit_btn)
         self.hex_cancel_btn.setVisible(False)
         self.hex_table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self._set_operation_buttons(False)
+        self.save_btn.setEnabled(self.file_data is not None)
         self._show_file()
         if changed:
             self._log(f"HEX: изменено байтов: {changed}. Изменения находятся в буфере; нажмите «Сохранить файл BIN» для записи в файл.")
@@ -829,6 +835,8 @@ exit 1
         self.hex_edit_btn.style().unpolish(self.hex_edit_btn)
         self.hex_edit_btn.style().polish(self.hex_edit_btn)
         self.hex_cancel_btn.setVisible(False)
+        self._set_operation_buttons(False)
+        self.save_btn.setEnabled(self.file_data is not None)
         self._show_file()
         self._log("Редактирование HEX отменено; изменения отброшены.")
 
