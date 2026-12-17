@@ -26,11 +26,11 @@ Uninstallable=yes
 Name: "russian"; MessagesFile: "compiler:Languages\Russian.isl"
 
 [Files]
-Source: "..\native\dist\EZP2023-Native.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\native\dist\EZP2023+LITE.exe"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
-Name: "{autodesktop}\EZP2023+"; Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"; IconFilename: "{app}\EZP2023-Native.exe"
-Name: "{group}\EZP2023+"; Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"; IconFilename: "{app}\EZP2023-Native.exe"
+Name: "{autodesktop}\EZP2023+"; Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"; IconFilename: "{app}\EZP2023+LITE.exe"
+Name: "{group}\EZP2023+"; Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"; IconFilename: "{app}\EZP2023+LITE.exe"
 Name: "{group}\Удалить EZP2023+ LITE"; Filename: "{uninstallexe}"
 
 [Run]
