@@ -19,7 +19,8 @@ from PySide6.QtWidgets import QGraphicsDropShadowEffect
 from PySide6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QGridLayout,
     QLabel, QPushButton, QLineEdit, QComboBox, QTextEdit, QProgressBar,
-    QFileDialog, QMessageBox, QCheckBox, QGroupBox, QSplitter, QStatusBar
+    QFileDialog, QMessageBox, QCheckBox, QGroupBox, QSplitter, QStatusBar,
+    QTableWidget, QTableWidgetItem, QHeaderView, QAbstractItemView, QStackedWidget
 )
 
 from protocol import load_chips, Programmer, CLOCKS
@@ -41,6 +42,9 @@ QGroupBox { background: #172231; border: 1px solid #2b3b50; border-radius: 12px;
 QGroupBox::title { subcontrol-origin: margin; left: 14px; padding: 0 7px; color: #8dbbff; }
 QLineEdit, QComboBox, QTextEdit { background: #0c1420; color: #e8eef8; border: 1px solid #34465e; border-radius: 8px; padding: 9px 11px; selection-background-color: #3478d4; }
 QLineEdit:focus, QComboBox:focus, QTextEdit:focus { border: 1px solid #55a1ff; }
+QTableWidget { background: #0c1420; alternate-background-color: #111d2b; color: #e8eef8; border: 1px solid #34465e; border-radius: 8px; gridline-color: #2a3a50; selection-background-color: #285d9f; }
+QHeaderView::section { background: #1b2b40; color: #c9d8ea; border: 0; border-right: 1px solid #2a3a50; border-bottom: 1px solid #34465e; padding: 6px; font-weight: 700; }
+QTableWidget QTableCornerButton::section { background: #1b2b40; border: 0; }
 QComboBox::drop-down { border: 0; width: 28px; }
 QComboBox QAbstractItemView { background: #172231; color: #e8eef8; selection-background-color: #285d9f; border: 1px solid #34465e; }
 QPushButton { color: #f7fbff; background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #3b82d6, stop:1 #245a9c); border: 1px solid #5597e2; border-bottom: 3px solid #173f70; border-radius: 9px; padding: 10px 15px; min-height: 20px; font-weight: 650; }
@@ -147,6 +151,7 @@ class MainWindow(QMainWindow):
         self.file_name=""
         self.hex_offset=0
         self.hex_page_size=4096
+        self._hex_editing=False
         self.cancel_event=threading.Event()
         self.worker_thread=None
         self.worker=None
@@ -233,7 +238,18 @@ class MainWindow(QMainWindow):
         self.open_btn.clicked.connect(self.open_bin);self.save_btn.clicked.connect(self.save_bin)
         file_row.addWidget(self.open_btn);file_row.addWidget(self.save_btn);file_row.addWidget(self.file_label);rv.addLayout(file_row)
         self.progress=QProgressBar();self.progress.setRange(0,100);self.progress.setValue(0);rv.addWidget(self.progress)
-        rv.addWidget(QLabel("Просмотр HEX / данные файла"))
+        hex_title=QHBoxLayout()
+        hex_title.addWidget(QLabel("Просмотр HEX / данные файла"))
+        hex_title.addStretch()
+        self.hex_mode_btn=QPushButton("Показать HEX-таблицу");self.hex_mode_btn.setObjectName("mutedButton")
+        self.hex_edit_btn=QPushButton("Править");self.hex_edit_btn.setObjectName("writeButton")
+        self.hex_edit_btn.setEnabled(False)
+        self.hex_cancel_btn=QPushButton("Отмена");self.hex_cancel_btn.setObjectName("cancelButton")
+        self.hex_cancel_btn.setVisible(False)
+        hex_title.addWidget(self.hex_mode_btn)
+        hex_title.addWidget(self.hex_edit_btn)
+        hex_title.addWidget(self.hex_cancel_btn)
+        rv.addLayout(hex_title)
         hex_nav=QHBoxLayout()
         self.hex_offset_edit=QLineEdit("00000000")
         self.hex_offset_edit.setPlaceholderText("Адрес HEX")
@@ -254,7 +270,27 @@ class MainWindow(QMainWindow):
         hex_search.addWidget(self.hex_search_edit,1);hex_search.addWidget(self.hex_find_btn)
         hex_search.addWidget(self.hex_search_status)
         rv.addLayout(hex_search)
-        self.hex_view=QTextEdit();self.hex_view.setReadOnly(True);self.hex_view.setFont(QFont("Consolas",9));rv.addWidget(self.hex_view,1)
+        self.hex_stack=QStackedWidget()
+        self.hex_view=QTextEdit();self.hex_view.setReadOnly(True);self.hex_view.setFont(QFont("Consolas",9))
+        self.hex_table=QTableWidget()
+        self.hex_table.setColumnCount(18)
+        self.hex_table.setHorizontalHeaderLabels(["Адрес"]+[f"{i:02X}" for i in range(16)]+["ASCII"])
+        self.hex_table.verticalHeader().setVisible(False)
+        self.hex_table.setAlternatingRowColors(True)
+        self.hex_table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectItems)
+        self.hex_table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+        self.hex_table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.hex_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Fixed)
+        self.hex_table.setColumnWidth(0,105)
+        for column in range(1,17): self.hex_table.setColumnWidth(column,43)
+        self.hex_table.setColumnWidth(17,145)
+        self.hex_table.verticalHeader().setDefaultSectionSize(25)
+        self.hex_stack.addWidget(self.hex_view)
+        self.hex_stack.addWidget(self.hex_table)
+        rv.addWidget(self.hex_stack,1)
+        self.hex_mode_btn.clicked.connect(self._toggle_hex_view)
+        self.hex_edit_btn.clicked.connect(self._toggle_hex_edit)
+        self.hex_cancel_btn.clicked.connect(self._cancel_hex_edit)
         self.hex_go_btn.clicked.connect(self._hex_go)
         self.hex_offset_edit.returnPressed.connect(self._hex_go)
         self.hex_prev_btn.clicked.connect(self._hex_prev)
@@ -649,9 +685,12 @@ exit 1
     def _show_file(self):
         if self.file_data is None:
             self.hex_view.clear()
+            self.hex_table.setRowCount(0)
             self.hex_page_label.setText("Нет данных")
             self.hex_prev_btn.setEnabled(False)
             self.hex_next_btn.setEnabled(False)
+            self.hex_edit_btn.setEnabled(False)
+            self.hex_mode_btn.setEnabled(False)
             return
         total=len(self.file_data)
         self.hex_offset=max(0,min(self.hex_offset, max(0,total-1)))
@@ -665,10 +704,133 @@ exit 1
             asc="".join(chr(b) if 32<=b<127 else "." for b in chunk)
             lines.append(f"{self.hex_offset+rel:08X}  {hx:<47}  {asc}")
         self.hex_view.setPlainText("\n".join(lines))
+        self._render_hex_table(data)
         self.hex_offset_edit.setText(f"{self.hex_offset:08X}")
         self.hex_page_label.setText(f"{self.hex_offset:08X}–{max(self.hex_offset,end-1):08X} / {total:08X}")
-        self.hex_prev_btn.setEnabled(self.hex_offset>0)
-        self.hex_next_btn.setEnabled(end<total)
+        self.hex_prev_btn.setEnabled(self.hex_offset>0 and not self._hex_editing)
+        self.hex_next_btn.setEnabled(end<total and not self._hex_editing)
+        self.hex_edit_btn.setEnabled(total>0)
+        self.hex_mode_btn.setEnabled(not self._hex_editing)
+        self.hex_offset_edit.setEnabled(not self._hex_editing)
+        self.hex_go_btn.setEnabled(not self._hex_editing)
+        self.hex_find_btn.setEnabled(not self._hex_editing)
+        self.hex_search_edit.setEnabled(not self._hex_editing)
+
+    def _render_hex_table(self, data):
+        rows=(len(data)+15)//16
+        self.hex_table.setRowCount(rows)
+        for row in range(rows):
+            row_start=row*16
+            absolute_start=self.hex_offset+row_start
+            address_item=QTableWidgetItem(f"{absolute_start:08X}")
+            address_item.setFlags(Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable)
+            self.hex_table.setItem(row,0,address_item)
+            chunk=data[row_start:row_start+16]
+            for column in range(16):
+                byte_index=row_start+column
+                if byte_index<len(data):
+                    value=data[byte_index]
+                    item=QTableWidgetItem(f"{value:02X}")
+                    item.setData(Qt.ItemDataRole.UserRole,self.hex_offset+byte_index)
+                    item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+                    flags=Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable
+                    if self._hex_editing:
+                        flags|=Qt.ItemFlag.ItemIsEditable
+                    item.setFlags(flags)
+                else:
+                    item=QTableWidgetItem("")
+                    item.setFlags(Qt.ItemFlag.ItemIsEnabled)
+                self.hex_table.setItem(row,column+1,item)
+            ascii_item=QTableWidgetItem("".join(chr(b) if 32<=b<127 else "." for b in chunk))
+            ascii_item.setFlags(Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable)
+            self.hex_table.setItem(row,17,ascii_item)
+        if self._hex_editing:
+            self.hex_table.setEditTriggers(
+                QAbstractItemView.EditTrigger.DoubleClicked |
+                QAbstractItemView.EditTrigger.EditKeyPressed
+            )
+        else:
+            self.hex_table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+
+    def _toggle_hex_view(self):
+        if self._hex_editing or self.file_data is None:
+            return
+        show_table=self.hex_stack.currentIndex()==0
+        self.hex_stack.setCurrentIndex(1 if show_table else 0)
+        self.hex_mode_btn.setText("Показать HEX-текст" if show_table else "Показать HEX-таблицу")
+
+    def _toggle_hex_edit(self):
+        if self.file_data is None or not self.file_data:
+            return
+        if not self._hex_editing:
+            self.hex_stack.setCurrentIndex(1)
+            self.hex_mode_btn.setText("Показать HEX-текст")
+            self._hex_editing=True
+            self._render_hex_table(self.file_data[self.hex_offset:min(len(self.file_data),self.hex_offset+self.hex_page_size)])
+            self.hex_edit_btn.setText("Сохранить")
+            self.hex_edit_btn.setObjectName("successButton")
+            self.hex_edit_btn.style().unpolish(self.hex_edit_btn)
+            self.hex_edit_btn.style().polish(self.hex_edit_btn)
+            self.hex_cancel_btn.setVisible(True)
+            self.hex_mode_btn.setEnabled(False)
+            self.hex_offset_edit.setEnabled(False)
+            self.hex_go_btn.setEnabled(False)
+            self.hex_prev_btn.setEnabled(False)
+            self.hex_next_btn.setEnabled(False)
+            self.hex_find_btn.setEnabled(False)
+            self.hex_search_edit.setEnabled(False)
+            self.statusBar().showMessage("Редактирование HEX: измените нужные байты и нажмите «Сохранить».",8000)
+        else:
+            self._apply_hex_edits()
+
+    def _apply_hex_edits(self):
+        updated=bytearray(self.file_data)
+        changed=0
+        for row in range(self.hex_table.rowCount()):
+            for column in range(1,17):
+                item=self.hex_table.item(row,column)
+                if item is None:
+                    continue
+                absolute_offset=item.data(Qt.ItemDataRole.UserRole)
+                if absolute_offset is None:
+                    continue
+                raw=item.text().strip()
+                if len(raw)!=2 or any(ch not in "0123456789abcdefABCDEF" for ch in raw):
+                    QMessageBox.warning(
+                        self,"Некорректный байт",
+                        f"В ячейке по адресу 0x{absolute_offset:08X} должно быть ровно два HEX-символа."
+                    )
+                    self.hex_table.setCurrentItem(item)
+                    return
+                value=int(raw,16)
+                if updated[absolute_offset]!=value:
+                    updated[absolute_offset]=value
+                    changed+=1
+        self.file_data=bytes(updated)
+        self._hex_editing=False
+        self.hex_edit_btn.setText("Править")
+        self.hex_edit_btn.setObjectName("writeButton")
+        self.hex_edit_btn.style().unpolish(self.hex_edit_btn)
+        self.hex_edit_btn.style().polish(self.hex_edit_btn)
+        self.hex_cancel_btn.setVisible(False)
+        self.hex_table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self._show_file()
+        if changed:
+            self._log(f"HEX: изменено байтов: {changed}. Изменения находятся в буфере; нажмите «Сохранить файл BIN» для записи в файл.")
+        else:
+            self._log("HEX: изменений нет.")
+
+    def _cancel_hex_edit(self):
+        if not self._hex_editing:
+            return
+        self._hex_editing=False
+        self.hex_edit_btn.setText("Править")
+        self.hex_edit_btn.setObjectName("writeButton")
+        self.hex_edit_btn.style().unpolish(self.hex_edit_btn)
+        self.hex_edit_btn.style().polish(self.hex_edit_btn)
+        self.hex_cancel_btn.setVisible(False)
+        self._show_file()
+        self._log("Редактирование HEX отменено; изменения отброшены.")
 
     def _hex_go(self):
         if self.file_data is None:return
