@@ -184,8 +184,6 @@ class MainWindow(QMainWindow):
         self.chip_list=QComboBox();self.chip_list.setMaxVisibleItems(24);self.chip_list.currentIndexChanged.connect(self._chip_changed);lv.addWidget(self.chip_list)
         self.chip_info=QTextEdit();self.chip_info.setReadOnly(True);self.chip_info.setMaximumHeight(175);lv.addWidget(self.chip_info)
         self.clock=QComboBox();self.clock.addItems(CLOCKS);lv.addWidget(QLabel("Частота SPI"));lv.addWidget(self.clock)
-        self.fast_read=QCheckBox("Чтение блоками по 64 КБ (экспериментально)")
-        lv.addWidget(self.fast_read)
         lv.addStretch()
 
         programmer_box=QGroupBox("Программатор")
@@ -201,6 +199,13 @@ class MainWindow(QMainWindow):
         programmer_buttons.addWidget(self.connect_btn);programmer_buttons.addWidget(self.disconnect_btn)
         programmer_layout.addLayout(programmer_buttons)
         lv.addWidget(programmer_box)
+        operation_progress_box=QGroupBox("Выполнение операции")
+        operation_progress_layout=QVBoxLayout(operation_progress_box)
+        self.progress=QProgressBar()
+        self.progress.setRange(0,100)
+        self.progress.setValue(0)
+        operation_progress_layout.addWidget(self.progress)
+        lv.addWidget(operation_progress_box)
 
         driver_box=QGroupBox("Драйвер")
         driver_layout=QVBoxLayout(driver_box)
@@ -217,13 +222,6 @@ class MainWindow(QMainWindow):
         self.driver_progress.hide()
         driver_layout.addWidget(self.driver_progress)
         lv.addWidget(driver_box)
-        operation_progress_box=QGroupBox("Выполнение операции")
-        operation_progress_layout=QVBoxLayout(operation_progress_box)
-        self.progress=QProgressBar()
-        self.progress.setRange(0,100)
-        self.progress.setValue(0)
-        operation_progress_layout.addWidget(self.progress)
-        lv.addWidget(operation_progress_box)
         split.addWidget(left)
 
         right=QWidget();rv=QVBoxLayout(right);rv.setContentsMargins(12,12,12,12);rv.setSpacing(11)
@@ -267,9 +265,6 @@ class MainWindow(QMainWindow):
         self.hex_edit_btn.setEnabled(False)
         self.hex_cancel_btn=QPushButton("Отмена");self.hex_cancel_btn.setObjectName("cancelButton")
         self.hex_cancel_btn.setVisible(False)
-        hex_title.addWidget(self.hex_mode_btn)
-        hex_title.addWidget(self.hex_edit_btn)
-        hex_title.addWidget(self.hex_cancel_btn)
         rv.addLayout(hex_title)
         hex_nav=QHBoxLayout()
         self.hex_offset_edit=QLineEdit("00000000")
@@ -281,7 +276,11 @@ class MainWindow(QMainWindow):
         self.hex_page_label=QLabel("Нет данных")
         hex_nav.addWidget(QLabel("Адрес:"));hex_nav.addWidget(self.hex_offset_edit)
         hex_nav.addWidget(self.hex_go_btn);hex_nav.addWidget(self.hex_prev_btn)
-        hex_nav.addWidget(self.hex_next_btn);hex_nav.addWidget(self.hex_page_label,1)
+        hex_nav.addWidget(self.hex_next_btn)
+        hex_nav.addWidget(self.hex_mode_btn)
+        hex_nav.addWidget(self.hex_edit_btn)
+        hex_nav.addWidget(self.hex_cancel_btn)
+        hex_nav.addWidget(self.hex_page_label,1)
         rv.addLayout(hex_nav)
         hex_search=QHBoxLayout()
         self.hex_search_edit=QLineEdit()
@@ -550,7 +549,7 @@ exit 1
         try:
             self.transport=USBTransport.connect()
             self.programmer=Programmer(self.transport,clock=self.clock.currentIndex(),
-                read_chunk=65536 if self.fast_read.isChecked() else 0)
+                read_chunk=0)
             self.status.setText("● Подключён")
             self.status.setStyleSheet("font-weight:700;color:#70e0a1;background:#173328;border:1px solid #286747;border-radius:10px;padding:7px 12px")
             self.connect_btn.setEnabled(False);self.disconnect_btn.setEnabled(True)
@@ -581,7 +580,7 @@ exit 1
         if not self.selected:
             QMessageBox.warning(self,"Не выбрана микросхема","Выберите микросхему из базы.");return
         self.programmer.clock=self.clock.currentIndex()
-        self.programmer.read_chunk=65536 if self.fast_read.isChecked() else 0
+        self.programmer.read_chunk=0
         self.cancel_event=threading.Event();self.progress.setValue(0)
         self._active_label=label
         self._log(label+"…");self._set_operation_buttons(True)
