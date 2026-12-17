@@ -409,8 +409,11 @@ exit 1
                 ["powershell.exe", "-NoProfile", "-NonInteractive",
                  "-ExecutionPolicy", "Bypass", "-EncodedCommand", encoded_script],
                 stdin=subprocess.DEVNULL,
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
                 creationflags=creationflags
             )
             self._driver_stdout_path = stdout_path
@@ -430,6 +433,27 @@ exit 1
         if self._driver_process is not None and self._driver_process.poll() is None:
             return
         return_code = self._driver_process.returncode if self._driver_process is not None else -1
+        launcher_output = ""
+        if self._driver_process is not None:
+            try:
+                launcher_output = self._driver_process.communicate(timeout=1)[0] or ""
+            except Exception:
+                logging.exception("Could not collect elevated installer launcher output")
+        for line in launcher_output.splitlines()[-12:]:
+            logging.info("Driver launcher: %s", line)
+            self._log("Установщик: " + line)
+        for label, log_path in (
+            ("stdout", getattr(self, "_driver_stdout_path", None)),
+            ("stderr", getattr(self, "_driver_stderr_path", None)),
+        ):
+            if log_path and Path(log_path).is_file():
+                try:
+                    output = Path(log_path).read_text(encoding="utf-8", errors="replace")
+                    for line in output.splitlines()[-12:]:
+                        logging.info("Driver %s: %s", label, line)
+                        self._log("WinUSB: " + line)
+                except OSError:
+                    logging.exception("Could not read driver installer %s log", label)
         self._driver_process = None
         self._driver_poll_timer.stop()
         self.driver_install_btn.setEnabled(True)
