@@ -14,7 +14,7 @@ except ImportError:
     winreg = None
 
 from PySide6.QtCore import QObject, QThread, Signal, Slot, Qt, QEvent, QPropertyAnimation, QEasingCurve, QTimer
-from PySide6.QtGui import QAction, QFont, QColor
+from PySide6.QtGui import QAction, QFont, QColor, QIcon
 from PySide6.QtWidgets import QGraphicsDropShadowEffect
 from PySide6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QGridLayout,
@@ -996,6 +996,9 @@ exit 1
 def main():
     logging.info("Starting Qt application")
     app=QApplication(sys.argv)
+    icon_root = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
+    app_icon = QIcon(str(icon_root / "EZP2023.ico"))
+    app.setWindowIcon(app_icon)
     app.setStyle("Fusion")
     app.setFont(QFont("Segoe UI", 10))
     app.setStyleSheet(APP_STYLE)
