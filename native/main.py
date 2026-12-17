@@ -122,6 +122,7 @@ class ButtonFeedback(QObject):
 
 class Worker(QObject):
     progress=Signal(int,int)
+    stage=Signal(str)
     done=Signal(object)
     failed=Signal(str)
     def __init__(self,fn):
@@ -193,6 +194,10 @@ class MainWindow(QMainWindow):
         self.progress.setRange(0,100)
         self.progress.setValue(0)
         operation_progress_layout.addWidget(self.progress)
+        self.operation_stage=QLabel("Ожидание операции")
+        self.operation_stage.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.operation_stage.setStyleSheet("color:#9fb4ce;font-weight:650;padding:3px 4px")
+        operation_progress_layout.addWidget(self.operation_stage)
         lv.addWidget(operation_progress_box)
         lv.addStretch()
 
@@ -312,6 +317,18 @@ class MainWindow(QMainWindow):
         self.hex_table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectItems)
         self.hex_table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         self.hex_table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.hex_table.setStyleSheet("""
+            QTableWidget QLineEdit {
+                padding: 0px 1px;
+                margin: 0px;
+                min-width: 0px;
+                border: 1px solid #55a1ff;
+                border-radius: 2px;
+                font-family: Consolas;
+                font-size: 10pt;
+                qproperty-alignment: AlignCenter;
+            }
+        """)
         self.hex_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Fixed)
         self.hex_table.setColumnWidth(0,105)
         for column in range(1,17): self.hex_table.setColumnWidth(column,43)
@@ -598,10 +615,13 @@ exit 1
         self.programmer.read_chunk=0
         self.cancel_event=threading.Event();self.progress.setValue(0)
         self._active_label=label
+        stage_names={"Detect":"Определение микросхемы","Read":"Чтение","Erase":"Стирание","Blank check":"Проверка пустоты","Write":"Запись","Verify":"Верификация"}
+        self._set_operation_stage(stage_names.get(label,label))
         self._log(label+"…");self._set_operation_buttons(True)
         self.worker_thread=QThread();self.worker=Worker(fn);self.worker.moveToThread(self.worker_thread)
         self.worker_thread.started.connect(self.worker.run)
         self.worker.progress.connect(self._progress)
+        self.worker.stage.connect(self._set_operation_stage)
         # Connect to QObject slots, not context-less lambdas: UI work must run
         # on the GUI thread, never in the worker thread that emits these signals.
         self.worker.done.connect(self._on_worker_done, Qt.ConnectionType.QueuedConnection)
@@ -610,6 +630,9 @@ exit 1
         self.worker_thread.finished.connect(self.worker.deleteLater)
         self.worker_thread.finished.connect(self._thread_finished)
         self.worker_thread.start()
+
+    def _set_operation_stage(self, text):
+        self.operation_stage.setText(text)
 
     def _progress(self,done,total):
         self.progress.setValue(int(done*100/total) if total else 0)
@@ -626,6 +649,7 @@ exit 1
     def _operation_done(self,label,result):
         # Keep controls disabled until QThread.finished is delivered.
         self.progress.setValue(100)
+        self._set_operation_stage("Операция завершена")
         if label=="Read":
             self.file_data=result;self.file_name=f"{self.selected.model}.bin"
             self._show_file();self.save_btn.setEnabled(True);self._log(f"Read завершён: {len(result):,} байт.")
@@ -649,6 +673,7 @@ exit 1
             else:self._log(f"{label}: первое несовпадение по адресу 0x{result:X}.")
         else:self._log(label+" завершено.")
     def _operation_failed(self,label,error):
+        self._set_operation_stage("Операция отменена" if "cancel" in error.lower() else "Ошибка операции")
         self._log(f"{label}: ОШИБКА: {error}")
         if "cancel" not in error.lower():QMessageBox.critical(self,label,str(error))
 
@@ -683,9 +708,16 @@ exit 1
         data=self.file_data
         def fn():
             self.programmer.progress=lambda d,t:self.worker.progress.emit(d,t)
-            if self.erase_before.isChecked():self.programmer.erase(self.selected,self.cancel_event)
+            if self.erase_before.isChecked():
+                self.worker.stage.emit("Стирание микросхемы")
+                self.progress.setValue(0)
+                self.programmer.erase(self.selected,self.cancel_event)
+            self.worker.stage.emit("Запись данных")
+            self.progress.setValue(0)
             self.programmer.write(self.selected,data,self.cancel_event)
             if self.verify_after.isChecked():
+                self.worker.stage.emit("Верификация записанных данных")
+                self.progress.setValue(0)
                 mismatch=self.programmer.verify(self.selected,data,self.cancel_event)
                 if mismatch>=0:raise RuntimeError(f"Verify: несовпадение по адресу 0x{mismatch:X}")
             return None
