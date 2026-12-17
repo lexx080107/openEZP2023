@@ -397,12 +397,29 @@ exit 1
                     log_path.unlink()
                 except FileNotFoundError:
                     pass
+            # The UAC-elevated PowerShell process launches the helper and redirects
+            # its output. Redirection must be done by the elevated child: PowerShell
+            # does not allow -Verb RunAs together with -RedirectStandardOutput/Error.
+            elevated_script_path = _diag_dir / "run-driver-installer-elevated.ps1"
+            elevated_script = (
+                "$ErrorActionPreference = 'Stop'\r\n"
+                "try {\r\n"
+                "  $p = Start-Process -FilePath " + ps_quote(installer) +
+                " -Wait -PassThru -RedirectStandardOutput " + ps_quote(stdout_path) +
+                " -RedirectStandardError " + ps_quote(stderr_path) + "\r\n"
+                "  exit $p.ExitCode\r\n"
+                "} catch {\r\n"
+                "  [Console]::Error.WriteLine($_.ToString())\r\n"
+                "  exit 90\r\n"
+                "}\r\n"
+            )
+            elevated_script_path.write_text(elevated_script, encoding="utf-8-sig")
             ps_script = (
                 "$ErrorActionPreference = 'Stop'; "
-                "$p = Start-Process -FilePath " + ps_quote(installer) +
-                " -Verb RunAs -Wait -PassThru "
-                "-RedirectStandardOutput " + ps_quote(stdout_path) +
-                " -RedirectStandardError " + ps_quote(stderr_path) + "; "
+                "$argsLine = '-NoProfile -ExecutionPolicy Bypass -File " +
+                ps_quote(elevated_script_path) + "'; "
+                "$p = Start-Process -FilePath 'powershell.exe' "
+                "-ArgumentList $argsLine -Verb RunAs -Wait -PassThru; "
                 "exit $p.ExitCode"
             )
             import base64
