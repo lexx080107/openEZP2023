@@ -5,12 +5,12 @@
  */
 #include <stdio.h>
 #include <string.h>
+#include <windows.h>
 #include "libwdi.h"
 
 #define EZP_VID 0x1FC8
 #define EZP_PID 0x310B
 #define INF_NAME "ezp2023_winusb.inf"
-#define DRIVER_DIR "ezp2023_winusb"
 
 int main(void)
 {
@@ -22,6 +22,9 @@ int main(void)
     struct wdi_options_install_driver install_options;
     int result;
     int found = 0;
+    DWORD temp_len;
+    char temp_path[MAX_PATH];
+    char driver_dir[MAX_PATH];
 
     memset(&device, 0, sizeof(device));
     memset(&list_options, 0, sizeof(list_options));
@@ -37,6 +40,25 @@ int main(void)
     list_options.trim_whitespaces = TRUE;
 
     wdi_set_log_level(WDI_LOG_LEVEL_WARNING);
+
+    if (!wdi_is_driver_supported(WDI_WINUSB, NULL)) {
+        fprintf(stderr, "This installer was built without WinUSB support.\\n");
+        return 14;
+    }
+
+    temp_len = GetTempPathA(MAX_PATH, temp_path);
+    if (temp_len == 0 || temp_len >= MAX_PATH) {
+        fprintf(stderr, "Unable to locate the Windows temporary directory.\\n");
+        return 15;
+    }
+    if (snprintf(driver_dir, sizeof(driver_dir),
+                 "%sEZP2023-WinUSB-%lu-%lu",
+                 temp_path,
+                 (unsigned long)GetCurrentProcessId(),
+                 (unsigned long)GetTickCount()) >= (int)sizeof(driver_dir)) {
+        fprintf(stderr, "Temporary driver path is too long.\\n");
+        return 16;
+    }
 
     result = wdi_create_list(&list, &list_options);
     if (result != WDI_SUCCESS) {
@@ -61,14 +83,14 @@ int main(void)
         return 11;
     }
 
-    result = wdi_prepare_driver(&device, DRIVER_DIR, INF_NAME, &prepare_options);
+    result = wdi_prepare_driver(&device, driver_dir, INF_NAME, &prepare_options);
     if (result != WDI_SUCCESS) {
         fprintf(stderr, "WinUSB package preparation failed: %s\n", wdi_strerror(result));
         wdi_destroy_list(list);
         return 12;
     }
 
-    result = wdi_install_driver(&device, DRIVER_DIR, INF_NAME, &install_options);
+    result = wdi_install_driver(&device, driver_dir, INF_NAME, &install_options);
     wdi_destroy_list(list);
     if (result != WDI_SUCCESS) {
         fprintf(stderr, "WinUSB installation failed: %s\n", wdi_strerror(result));
