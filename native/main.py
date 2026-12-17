@@ -633,6 +633,7 @@ exit 1
 
     def _set_operation_stage(self, text):
         self.operation_stage.setText(text)
+        self.progress.setValue(0)
 
     def _progress(self,done,total):
         self.progress.setValue(int(done*100/total) if total else 0)
@@ -710,14 +711,11 @@ exit 1
             self.programmer.progress=lambda d,t:self.worker.progress.emit(d,t)
             if self.erase_before.isChecked():
                 self.worker.stage.emit("Стирание микросхемы")
-                self.progress.setValue(0)
                 self.programmer.erase(self.selected,self.cancel_event)
             self.worker.stage.emit("Запись данных")
-            self.progress.setValue(0)
             self.programmer.write(self.selected,data,self.cancel_event)
             if self.verify_after.isChecked():
                 self.worker.stage.emit("Верификация записанных данных")
-                self.progress.setValue(0)
                 mismatch=self.programmer.verify(self.selected,data,self.cancel_event)
                 if mismatch>=0:raise RuntimeError(f"Verify: несовпадение по адресу 0x{mismatch:X}")
             return None
