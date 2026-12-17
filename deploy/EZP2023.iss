@@ -31,7 +31,7 @@ Source: "..\native\dist\EZP2023-Native.exe"; DestDir: "{app}"; Flags: ignorevers
 [Icons]
 Name: "{autodesktop}\EZP2023+"; Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"; IconFilename: "{app}\EZP2023-Native.exe"
 Name: "{group}\EZP2023+"; Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"; IconFilename: "{app}\EZP2023-Native.exe"
-Name: "{group}\Удалить EZP2023+"; Filename: "{uninstallexe}"
+Name: "{group}\Удалить EZP2023+ LITE"; Filename: "{uninstallexe}"
 
 [Run]
-Filename: "{app}\{#MyAppExeName}"; Description: "Запустить EZP2023+"; Flags: postinstall nowait skipifsilent
+Filename: "{app}\{#MyAppExeName}"; Description: "Запустить EZP2023+ LITE"; Flags: postinstall nowait skipifsilent
